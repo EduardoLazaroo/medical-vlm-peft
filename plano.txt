@@ -1,0 +1,700 @@
+Plano de desenvolvimento da pesquisa
+Direcionamento inicial
+Linha de pesquisa: Modelos de Visão e Linguagem aplicados à medicina.
+
+Subárea: Alinhamento multimodal entre imagens radiológicas e relatórios clínicos.
+
+Referência principal: ALTA — Efficient Medical Vision-Language Alignment Through Adapting Masked Vision Models.
+
+Foco investigativo: Estratégias de adaptação eficiente de modelos pré-treinados.
+
+Problema central: Investigar a relação entre custo computacional e qualidade do alinhamento imagem-texto.
+
+Possíveis estratégias: Adapters, LoRA e fine-tuning convencional como referência experimental.
+
+1. O que estamos construindo?
+Antes de dividir as atividades, precisamos alinhar o produto científico que pretendemos entregar.
+
+Não estamos propondo desenvolver um sistema de diagnóstico médico, um gerador de laudos ou um novo modelo fundacional de inteligência artificial.
+
+Estamos propondo uma investigação experimental sobre como adaptar modelos de visão e linguagem para o domínio radiológico, considerando a eficiência do processo e a qualidade das representações multimodais resultantes.
+
+Essa distinção é fundamental porque delimita o tamanho do projeto, os recursos necessários, as técnicas que precisamos estudar e os resultados que poderemos prometer.
+O raciocínio científico da pesquisa
+Problema existente
+
+A adaptação de VLMs médicos pode exigir recursos computacionais e dados pareados em quantidades consideráveis.
+
+
+Possibilidade de investigação
+
+Utilizar técnicas de adaptação eficiente para reduzir a quantidade de parâmetros ajustados.
+
+
+Investigação experimental
+
+Comparar estratégias sob condições controladas de treinamento e avaliação.
+
+
+Evidência científica esperada
+
+Identificar quais estratégias oferecem melhor compromisso entre custo computacional e qualidade do alinhamento multimodal.
+
+
+A pesquisa deverá responder a uma pergunta que não pode ser respondida apenas com uma implementação:
+É possível reduzir o custo computacional da adaptação de modelos de visão e linguagem para imagens radiológicas, utilizando estratégias de treinamento eficiente, sem comprometer significativamente a qualidade do alinhamento entre imagens e relatórios clínicos?
+
+Essa será nossa pergunta de trabalho inicial. Ela ainda precisará ser confrontada com a literatura.
+
+2. Fase de investigação e fundamentação científica
+Fase 1 — Antes de escrever
+Esta é a fase mais importante de todo o desenvolvimento. Ela existe para impedir que escolhamos uma metodologia antes de entender o estado da arte.
+2.1. Compreender o universo dos VLMs médicos
+O que fazer: estudar os conceitos que sustentam a pesquisa, organizando o conhecimento em cinco blocos.
+Conceito	O que precisamos compreender	Por que precisamos
+Visão computacional	CNNs, Vision Transformers e embeddings visuais	Entender como a imagem é representada numericamente.
+Processamento de linguagem	Transformers, BERT e embeddings textuais	Entender como relatórios são transformados em representações.
+Aprendizado multimodal	CLIP, contraste e alinhamento imagem-texto	Compreender como duas modalidades aprendem a se relacionar.
+Adaptação de modelos	Fine-tuning, congelamento, Adapters e LoRA	Entender como especializar modelos pré-treinados.
+Avaliação	Retrieval, Recall@K, custo computacional e generalização	Saber como demonstrar se uma estratégia realmente funciona.
+
+Resultado esperado: conseguir explicar, sem depender da leitura do artigo, como um VLM médico funciona, como é treinado e por que o alinhamento entre as modalidades representa um desafio.
+
+Não precisamos estudar todos os modelos de visão e linguagem existentes. Precisamos estudar aqueles que fundamentam nossa pergunta.
+2.2. Estudar o ALTA profundamente
+O que fazer: realizar uma leitura técnica e reproduzir conceitualmente a arquitetura do artigo.
+
+Não basta ler o resumo e aproveitar os resultados numéricos. Precisamos entender:
+- Qual problema os autores identificaram?
+- Por que os modelos CLIP convencionais apresentam limitações nesse contexto?
+- Qual é o papel do modelo visual pré-treinado por Masked Record Modeling (MRM)?
+- Como o ALTA adapta esse modelo?
+- Onde entram os adapters?
+- Como ocorre a interação entre o codificador visual e o textual?
+- Como os autores organizam os dados de treinamento?
+- Quais métricas são utilizadas?
+- Quais são as limitações reconhecidas pelos autores?
+O artigo foi publicado no IEEE Transactions on Medical Imaging, em novembro de 2025. Os autores apresentam o ALTA como uma abordagem de alinhamento eficiente, com aproximadamente 8% de parâmetros treináveis e consumo computacional inferior a um quinto do MRM utilizado como referência. Também exploram informações de múltiplas vistas e temporalidade das radiografias. 
+PubMed+1
+
+
+Por que essa etapa é indispensável?
+
+Porque o ALTA já resolve parte do problema que estamos propondo estudar. Se simplesmente repetirmos seus experimentos, teremos uma reprodução, não necessariamente uma contribuição científica original.
+
+Precisamos descobrir onde nossa investigação pode acrescentar conhecimento.
+2.3. Construir uma revisão bibliográfica comparativa
+Não quero que a revisão seja uma coleção de resumos de artigos. Ela deverá funcionar como um instrumento para encontrar a lacuna científica.
+
+Vamos organizar a literatura em quatro grupos:
+
+
+
+
+
+
+
+
+
+Grupo A — VLMs médicos e alinhamento
+
+Investigar CLIP, ConVIRT, MedCLIP, BioMedCLIP e outras arquiteturas relevantes.
+
+Objetivo: compreender as estratégias de alinhamento já existentes.
+
+
+
+
+
+
+
+
+
+
+
+
+Grupo B — Adaptação eficiente (PEFT)
+
+Investigar Adapters, LoRA, Prompt Tuning e outras técnicas de adaptação.
+
+Objetivo: identificar como reduzir parâmetros treináveis e custo de adaptação.
+
+
+
+
+
+
+
+
+
+
+
+
+Grupo C — VLMs aplicados à radiologia
+
+Investigar MIMIC-CXR, CheXpert, RSNA e métodos de recuperação de exames.
+
+Objetivo: compreender os dados, as tarefas e os protocolos experimentais.
+
+
+
+
+
+
+
+
+
+
+
+
+Grupo D — Avaliação e eficiência
+
+Investigar recuperação multimodal, generalização, eficiência computacional e estudos de ablação.
+
+Objetivo: identificar o que precisa ser medido e quais comparações são cientificamente válidas.
+
+
+
+Uma referência particularmente importante para o Grupo B é o trabalho Parameter-Efficient Fine-Tuning for Medical Image Analysis: The Missed Opportunity, publicado no MIDL/PMLR em 2024. Ele avalia 17 algoritmos PEFT em mais de 700 experimentos controlados. É útil para entendermos que PEFT já possui um histórico experimental na imagem médica, embora não responda automaticamente à nossa questão específica de alinhamento multimodal. 
+Proceedings of Machine Learning Research
+
+
+Entregável desta etapa: uma matriz de revisão bibliográfica.
+Artigo	Arquitetura	Técnica	Base de dados	Métricas	Limitações
+ALTA	A identificar	Adapters	MIMIC-CXR	Retrieval	A investigar
+MedCLIP	A identificar	Contrastivo	A identificar	A identificar	A investigar
+Trabalho PEFT	Variadas	17 técnicas	6 bases médicas	Variadas	Não é benchmark específico de VLMs
+
+A tabela acima é um modelo de organização, não uma revisão concluída. Cada célula deverá ser preenchida após a leitura das publicações.
+2.4. Identificar a lacuna científica
+Aqui está um dos pontos mais importantes do plano.
+
+Não podemos afirmar antecipadamente que LoRA nunca foi comparado com Adapters em VLMs médicos. Também não podemos afirmar que a aplicação dessas técnicas em radiografias seja inédita.
+
+Precisamos verificar isso.
+
+A lacuna deverá surgir da comparação entre:
+1. O que o ALTA já demonstrou.
+2. O que outros trabalhos de PEFT já demonstraram.
+3. O que ainda não foi suficientemente avaliado na adaptação multimodal médica.
+4. Quais limitações metodológicas existem nos experimentos publicados.
+Possíveis oportunidades de investigação, ainda como hipóteses:
+- Comparação controlada entre diferentes estratégias PEFT em uma mesma arquitetura multimodal.
+- Análise da influência da quantidade de parâmetros treináveis na recuperação imagem-texto.
+- Avaliação do comportamento das técnicas quando existe redução da quantidade de pares imagem-texto disponíveis.
+- Análise da estabilidade dos resultados entre diferentes sementes e divisões dos dados.
+- Avaliação da transferência entre conjuntos de dados, caso os recursos permitam.
+Minha preferência é começar pela comparação controlada entre estratégias PEFT e deixar a redução de dados como um segundo eixo experimental, caso a viabilidade seja confirmada.
+
+Critério para encerrar esta fase: conseguir escrever um parágrafo que explique claramente o que a literatura já sabe, o que ainda não sabemos e por que nosso experimento pode produzir conhecimento novo.
+
+3. Fase de delimitação do problema e desenho da pesquisa
+Fase 2 — Decisões científicas
+Nesta fase, vamos transformar o conhecimento adquirido em um projeto que possa ser executado.
+3.1. Definir o objeto de estudo
+Minha recomendação inicial é:
+Elemento	Delimitação
+Modalidade médica	Radiografias de tórax
+Tipo de dado	Imagens e relatórios clínicos pareados
+Tarefa principal	Recuperação multimodal imagem-texto
+Arquitetura	Modelo de visão e linguagem com dois codificadores
+Modelo de referência	ALTA ou arquitetura compatível com o protocolo
+Estratégias	Adapters e LoRA
+Comparação	Fine-tuning convencional, se viável
+Avaliação	Qualidade de recuperação e eficiência computacional
+
+Por que radiografias de tórax?
+
+Porque o ALTA já trabalha com esse domínio, existem conjuntos de dados de referência e há tarefas bem definidas de recuperação entre imagens e relatórios.
+
+Isso reduz a quantidade de variáveis que precisamos controlar.
+
+Não recomendo começar com tomografias, ressonâncias, imagens dermatológicas e radiografias simultaneamente. Cada modalidade apresenta características próprias, e ampliar o domínio exigiria uma investigação muito maior.
+3.2. Selecionar e validar os dados
+Precisamos estudar especialmente:
+- MIMIC-CXR-JPG;
+- CheXpert;
+- RSNA Pneumonia.
+O ALTA utiliza MIMIC-CXR-JPG no pré-treinamento e apresenta protocolos de avaliação envolvendo RSNA e CheXpert. O repositório oficial também fornece instruções de preparação e avaliação. 
+GitHub
+
+
+Entretanto, há uma decisão importante: não devemos assumir que todas essas bases possuem a mesma finalidade ou que podem ser misturadas livremente.
+
+A seleção deverá considerar:
+- Disponibilidade e autorização de acesso.
+- Existência de pares imagem-relatório.
+- Qualidade e consistência dos pareamentos.
+- Possibilidade de separar treinamento, validação e teste sem vazamento de pacientes.
+- Compatibilidade entre formatos e pré-processamentos.
+- Volume de dados adequado à infraestrutura disponível.
+Por que isso importa?
+
+Um experimento pode apresentar métricas excelentes e ainda assim estar metodologicamente comprometido se imagens do mesmo paciente aparecerem em diferentes conjuntos ou se relatórios não corresponderem corretamente às imagens.
+3.3. Definir as hipóteses
+Eu trabalharia inicialmente com três hipóteses.
+Hipótese	O que queremos verificar
+H1	Estratégias PEFT reduzem a quantidade de parâmetros treináveis e o custo de adaptação em relação ao ajuste convencional.
+H2	Algumas estratégias PEFT conseguem preservar resultados competitivos de recuperação imagem-texto.
+H3	O desempenho das estratégias varia conforme a quantidade de pares imagem-texto disponíveis para treinamento.
+
+H1 e H2 são centrais. H3 é complementar e poderá ser removida caso torne o projeto excessivamente amplo.
+
+Uma observação: reduzir parâmetros treináveis não significa automaticamente reduzir proporcionalmente o tempo de treinamento ou o consumo de memória. Isso precisa ser medido. Uma revisão recente sobre VLMs médicos também alerta para a diferença entre eficiência de parâmetros, memória e latência de inferência. 
+MDPI+1
+
+3.4. Definir o que significa sucesso
+Não podemos deixar o resultado esperado subjetivo.
+
+Minha proposta é que a pesquisa seja considerada bem-sucedida se conseguir:
+- Comparar as estratégias com um protocolo reproduzível.
+- Demonstrar quantitativamente as diferenças de custo computacional.
+- Medir o impacto dessas diferenças na recuperação imagem-texto.
+- Identificar situações nas quais uma estratégia apresenta vantagens ou desvantagens.
+- Discutir os limites de generalização dos resultados.
+Não precisamos provar que LoRA é melhor que Adapters. Um resultado mostrando que uma estratégia é mais econômica, mas apresenta perda relevante de desempenho, também é conhecimento científico válido.
+4. Fase de desenho metodológico e validação experimental
+Fase 3 — Como provar a hipótese
+Aqui deixamos de falar apenas sobre o que queremos estudar e passamos a definir como produziremos evidências.
+4.1. Definir os modelos de referência
+Precisamos separar três coisas:
+- Modelo de referência: a arquitetura multimodal que será utilizada.
+- Método de adaptação: a maneira como os parâmetros serão ajustados.
+- Tarefa experimental: aquilo que será medido depois do treinamento.
+Minha recomendação é trabalhar com uma arquitetura de dois codificadores (dual encoder).
+
+
+
+
+
+
+
+robolabs.ai
+
+
+Nesse tipo de arquitetura:
+1. O codificador visual recebe uma radiografia.
+2. O codificador textual recebe o relatório clínico.
+3. Ambos produzem embeddings.
+4. Uma função de similaridade compara as representações.
+5. O treinamento busca aproximar os pares correspondentes e afastar os não correspondentes.
+Isso permite avaliar o alinhamento sem precisar gerar um laudo.
+
+Por que essa arquitetura?
+
+Porque ela está diretamente relacionada à tarefa de recuperação multimodal, que é uma das aplicações centrais do ALTA e oferece métricas objetivas de avaliação.
+4.2. Definir os experimentos
+Eu organizaria a metodologia em três experimentos principais e um complementar.
+Identificação	Experimento	O que responde
+E1	Fine-tuning convencional	Qual é a referência de desempenho e custo?
+E2	Adapters	Quanto podemos economizar utilizando módulos adaptadores?
+E3	LoRA	Qual o comportamento de uma estratégia de baixo posto?
+E4	Redução dos dados de treinamento	Como as estratégias se comportam com menos pares?
+
+O E4 não precisa entrar obrigatoriamente na primeira versão. Ele será realizado se os três primeiros experimentos forem viáveis e houver tempo e recursos.
+
+Um cuidado importante: não devemos comparar implementações diferentes de maneira descontrolada. Precisamos manter, sempre que possível:
+- A mesma arquitetura-base.
+- Os mesmos dados e divisões.
+- O mesmo pré-processamento.
+- O mesmo protocolo de avaliação.
+- Configurações de otimização comparáveis.
+- Hardware e condições de execução documentados.
+Também será necessário decidir onde aplicar LoRA: no codificador visual, no textual ou em componentes específicos da arquitetura. Essa escolha deve ser fundamentada na arquitetura selecionada e não simplesmente feita para facilitar a implementação.
+4.3. Definir as métricas de avaliação
+Esta parte merece bastante atenção. Não podemos dizer que um modelo ficou mais eficiente apenas porque treinou menos parâmetros.
+
+Precisamos avaliar diferentes dimensões.
+A. Qualidade do alinhamento multimodal
+Métrica	Interpretação
+Recall@1	O par correto aparece na primeira posição?
+Recall@5	O par correto aparece entre os cinco primeiros?
+Recall@10	O par correto aparece entre os dez primeiros?
+Median Rank	Qual é a posição mediana do resultado correto?
+
+
+B. Eficiência de treinamento
+Métrica	Interpretação
+Parâmetros treináveis	Quantos parâmetros são ajustados?
+Tempo de treinamento	Quanto tempo o processo consome?
+Pico de VRAM	Qual é o consumo máximo de memória da GPU?
+GPU-hours	Quanto recurso computacional foi utilizado?
+
+
+C. Eficiência e estabilidade
+Métrica	Interpretação
+Variação entre execuções	O resultado é estável entre diferentes sementes?
+Desempenho por quantidade de dados	A estratégia continua funcionando com menos pares?
+Generalização	O desempenho se mantém em dados não utilizados no treinamento?
+
+
+O Recall@K será uma métrica central porque queremos investigar a capacidade de recuperar relatórios a partir de imagens e imagens a partir de relatórios.
+
+É importante realizar as duas direções de recuperação. O desempenho de imagem-para-texto não precisa ser igual ao de texto-para-imagem.
+4.4. Definir os estudos de ablação
+Uma pesquisa experimental consistente não deve apenas comparar os resultados finais.
+
+Precisamos investigar quais componentes influenciam os resultados.
+
+Exemplos:
+- O que acontece quando diminuímos a quantidade de parâmetros dos adapters?
+- Como diferentes configurações de rank influenciam o LoRA?
+- O que acontece quando reduzimos a quantidade de pares de treinamento?
+- O alinhamento piora quando removemos determinadas informações auxiliares?
+- Os resultados são consistentes entre diferentes sementes?
+Por que fazer isso?
+
+Porque uma comparação simples pode mostrar que determinado método teve resultado superior, mas não explicar por que isso aconteceu.
+
+Os estudos de ablação ajudam a identificar quais componentes realmente contribuem para o desempenho.
+4.5. Separar eficiência de treinamento e eficiência de inferência
+Este ponto precisa constar expressamente na proposta.
+
+O nosso foco inicial é a eficiência durante a adaptação dos modelos.
+
+Não devemos prometer que LoRA ou Adapters necessariamente tornarão o modelo mais rápido na utilização final. Essas técnicas podem diminuir a quantidade de parâmetros atualizados durante o treinamento, mas o modelo-base continua existindo e sendo necessário para produzir inferências.
+
+Portanto:
+- Eficiência de treinamento: foco principal.
+- Eficiência de memória durante o treinamento: foco principal.
+- Eficiência de inferência: indicador complementar, somente se for incluído no protocolo.
+Essa distinção evita uma promessa técnica que nossos experimentos talvez não consigam sustentar.
+
+5. Fase de viabilidade técnica e infraestrutura
+Fase 4 — Verificação de recursos
+Eu não gostaria que você passasse semanas escrevendo uma proposta e descobrisse posteriormente que não consegue executar os experimentos.
+
+Precisamos validar a infraestrutura antes de fechar a metodologia.
+5.1. Avaliar o repositório ALTA
+
+Repositório oficial do ALTA
+
+O repositório informa como requisitos Ubuntu 20.04 e Python 3.10.8, além de dependências específicas, pesos pré-treinados e preparação de arquivos de treinamento. Ele também disponibiliza códigos de avaliação para recuperação e classificação zero-shot. 
+GitHub
+
+
+Precisamos verificar:
+- Se o código executa no ambiente disponível.
+- Se as dependências podem ser instaladas.
+- Se os pesos pré-treinados estão acessíveis.
+- Se a GPU disponível comporta o treinamento.
+- Se conseguimos executar pelo menos uma avaliação de referência.
+- Se conseguimos reproduzir algum resultado apresentado pelos autores.
+Existe também uma questão de licenciamento: o repositório declara licença CC BY-NC 4.0. Precisamos observar as condições de uso e distribuição do código e dos componentes associados. 
+GitHub
+
+5.2. Validar o acesso aos dados
+O MIMIC-CXR-JPG não deve ser tratado como um simples download público sem restrições. O acesso depende de requisitos e autorizações próprios.
+
+O repositório também exige a organização dos pares de imagens e relatórios em arquivos de preparação específicos. 
+GitHub
+
+
+Minha recomendação é realizar uma prova de conceito com uma pequena amostra autorizada antes de assumir o treinamento completo.
+5.3. Definir um plano alternativo
+Precisamos ter um plano B.
+Possível problema	Alternativa
+Sem acesso ao MIMIC-CXR	Investigar conjuntos alternativos com pares imagem-texto e condições de acesso compatíveis.
+GPU insuficiente	Reduzir o escopo experimental, tamanho da amostra e batch size.
+Dificuldade de reproduzir o ALTA	Utilizar pesos disponibilizados pelos autores para avaliações de referência, se possível.
+Treinamento muito demorado	Priorizar experimentos controlados em subconjuntos de dados.
+LoRA incompatível com a arquitetura	Adaptar a implementação ou selecionar outra estratégia PEFT justificada.
+Dados insuficientes	Reduzir as hipóteses e concentrar a análise na comparação metodológica.
+
+Critério para encerrar esta fase: termos certeza de que pelo menos um protocolo experimental é executável e de que existe uma alternativa razoável caso a configuração ideal não seja possível.
+
+6. Fase de consolidação da contribuição científica
+Fase 5 — O que entregaremos à comunidade
+Precisamos pensar na contribuição antes de escrever os resultados esperados.
+
+Não podemos afirmar que desenvolveremos uma técnica inovadora se nossa metodologia consiste em comparar duas técnicas conhecidas.
+
+A contribuição pode ser experimental e metodológica.
+
+Minha sugestão é estruturar a contribuição em três partes:
+
+Contribuição 1 — Comparação experimental controlada
+
+Produzir uma comparação entre diferentes estratégias de adaptação eficiente em uma arquitetura multimodal médica, considerando critérios uniformes.
+
+Contribuição 2 — Análise do compromisso entre eficiência e desempenho
+
+Identificar como a redução dos parâmetros treináveis e do custo de adaptação influencia a qualidade da recuperação imagem-texto.
+
+Contribuição 3 — Análise da sensibilidade à quantidade de dados
+
+Investigar se as estratégias mantêm resultados competitivos quando a disponibilidade de pares imagem-texto é reduzida, caso esse experimento seja incorporado.
+
+Isso é mais consistente do que simplesmente dizer que pretendemos criar um VLM mais eficiente.
+Matriz de alinhamento: o que prometemos versus o que precisamos provar
+Esta matriz será uma das principais ferramentas para revisar a proposta.
+O que prometemos	Evidência necessária	Como demonstrar
+Reduzir parâmetros treináveis	Contagem de parâmetros	Comparação quantitativa
+Reduzir custo computacional	Tempo, VRAM e GPU-hours	Medições controladas
+Preservar alinhamento	Recall@K	Testes de recuperação
+Avaliar robustez experimental	Variabilidade entre execuções	Repetições e análise estatística
+Avaliar impacto da quantidade de dados	Resultados em diferentes proporções de treinamento	Experimento complementar
+
+Se não existir uma métrica ou um experimento que permita verificar determinada promessa, ela não deverá aparecer como contribuição garantida.
+
+7. Fase de escrita da proposta no Overleaf
+Fase 6 — Entrega acadêmica
+Agora chegamos ao documento que será entregue ao professor.
+
+O documento não deverá ser escrito como um artigo de resultados experimentais já concluídos. Será uma proposta de pesquisa, com fundamentação, problema, hipóteses e metodologia planejada.
+
+A estrutura seguirá o modelo que o professor enviou.
+Seção	Conteúdo	O que precisa demonstrar
+1. Introdução	Contextualização dos VLMs médicos	Domínio do tema
+1.1 Motivação e justificativas	Problema, lacuna e hipótese	Relevância científica
+1.2 Objetivos	Objetivo geral e específicos	Clareza do que será realizado
+2. Fundamentação teórica	VLMs, alinhamento, PEFT e recuperação	Domínio conceitual
+3. Levantamento bibliográfico	Análise comparativa dos trabalhos	Conhecimento do estado da arte
+3.1 Considerações sobre o levantamento	Síntese das limitações e oportunidade de pesquisa	Justificativa da contribuição
+4. Proposta metodológica	Dados, modelos, experimentos e métricas	Viabilidade científica
+
+Como escrever cada parte
+Introdução
+
+Deve apresentar a evolução dos modelos multimodais, sua aplicação na medicina, a importância das relações entre imagens e relatórios e o problema de adaptação eficiente.
+
+Não deve começar falando diretamente sobre LoRA. Primeiro precisamos contextualizar o problema.
+
+Motivação e justificativas
+
+Deve explicar por que o custo de adaptação é um problema, quais limitações foram encontradas na literatura e por que vale a pena investigar estratégias alternativas.
+
+Aqui entra a pergunta de pesquisa e a hipótese.
+
+Objetivos
+
+O objetivo geral deve expressar a investigação principal.
+
+Os objetivos específicos podem envolver:
+1. Estudar arquiteturas de VLMs médicos e estratégias PEFT.
+2. Identificar e preparar uma arquitetura e uma base de dados adequadas.
+3. Implementar as estratégias de adaptação selecionadas.
+4. Comparar os resultados de alinhamento e eficiência.
+5. Analisar a influência da quantidade de dados, se viável.
+6. Identificar limitações e oportunidades de continuidade.
+Fundamentação teórica
+
+Precisamos explicar os conceitos necessários para compreender a metodologia. Não deve ser uma enciclopédia de inteligência artificial.
+
+Levantamento bibliográfico
+
+Deve comparar os artigos, identificar convergências, divergências e limitações. Ao final, teremos as considerações sobre o levantamento bibliográfico, conforme a orientação do professor.
+
+Proposta metodológica
+
+Deve apresentar uma sequência de execução reproduzível: dados, arquitetura, treinamento, estratégias, métricas, controles experimentais e análise dos resultados.
+Organização no Overleaf
+Sugiro manter o projeto organizado por arquivos separados:
+proposta-vlm-medico/
+│
+├── main.tex
+├── referencias.bib
+│
+├── capitulos/
+│   ├── 01-introducao.tex
+│   ├── 02-motivacao-justificativa.tex
+│   ├── 03-objetivos.tex
+│   ├── 04-fundamentacao-teorica.tex
+│   ├── 05-levantamento-bibliografico.tex
+│   ├── 06-consideracoes-bibliograficas.tex
+│   └── 07-proposta-metodologica.tex
+│
+├── figuras/
+│   ├── arquitetura-vlm.png
+│   └── fluxo-metodologico.png
+│
+└── tabelas/
+    └── comparacao-artigos.tex
+
+
+A estrutura poderá ser adaptada ao template institucional do professor.
+8. Cronograma de desenvolvimento até a entrega
+Considerando as datas estabelecidas pelo professor, temos aproximadamente cinco semanas até a primeira etapa e outras cinco semanas até a entrega final.
+
+Eu organizaria assim:
+Cronograma de pesquisa
+1. 03 a 09 de novembro — Imersão técnica
+   - Estudar conceitos fundamentais dos VLMs.
+   - Ler o artigo ALTA.
+   - Entender a arquitetura e os experimentos.
+   - Identificar os conceitos que ainda precisam ser estudados.
+   Entregável: fichamento técnico do ALTA
+2. 10 a 16 de novembro — Revisão bibliográfica
+   - Pesquisar trabalhos sobre VLMs médicos.
+   - Pesquisar PEFT, Adapters e LoRA.
+   - Selecionar artigos relevantes.
+   - Começar a matriz comparativa.
+   Entregável: matriz bibliográfica inicial
+3. 17 a 23 de novembro — Delimitação científica
+   - Identificar a lacuna.
+   - Refinar a pergunta de pesquisa.
+   - Definir hipóteses.
+   - Definir objetivos gerais e específicos.
+   - Avaliar a originalidade da proposta.
+   Entregável: definição científica do projeto
+4. 24 a 30 de novembro — Viabilidade experimental
+   - Analisar o repositório ALTA.
+   - Avaliar dados e autorizações.
+   - Verificar infraestrutura computacional.
+   - Definir arquitetura e estratégias candidatas.
+   - Estruturar experimentos e métricas.
+   Entregável: desenho metodológico preliminar
+5. 01 a 06 de dezembro — Primeira versão da proposta
+   - Escrever introdução.
+   - Elaborar justificativa e objetivos.
+   - Desenvolver fundamentação teórica.
+   - Organizar levantamento bibliográfico.
+   - Elaborar metodologia preliminar.
+   - Revisar o documento no Overleaf.
+   Preparação para a primeira entrega
+6. 07 de dezembro — Primeira etapa
+   
+   Apresentação da proposta inicial ao professor.
+7. 08 a 21 de dezembro — Revisão e aprofundamento
+   - Incorporar as observações do professor.
+   - Refinar a lacuna científica.
+   - Melhorar a fundamentação.
+   - Ajustar hipóteses e metodologia.
+   - Complementar a revisão bibliográfica.
+8. 22 de dezembro a 04 de janeiro — Consolidação
+   - Revisar o desenho experimental.
+   - Verificar a viabilidade dos dados.
+   - Consolidar as referências.
+   - Ajustar a estrutura do documento.
+9. 05 a 11 de janeiro — Revisão científica
+   - Conferir a coerência entre problema, hipótese e objetivos.
+   - Conferir se cada contribuição possui evidência planejada.
+   - Revisar as citações e referências.
+   - Verificar a consistência metodológica.
+10. 12 a 14 de janeiro — Revisão final
+    - Revisão textual.
+    - Revisão do LaTeX.
+    - Formatação.
+    - Conferência de todas as seções.
+    - Preparação da versão definitiva.
+11. 15 de janeiro — Entrega final
+    Entrega da proposta definitiva
+
+
+9. Pontos que precisam ser discutidos com o professor
+Não quero que tomemos decisões importantes baseadas apenas em nossas suposições.
+
+Existem algumas questões que precisam ser esclarecidas com o orientador.
+Questão	Por que perguntar?
+A pesquisa pode seguir a linha 5.1 do ALTA?	Confirmar o alinhamento com a expectativa do professor.
+A comparação entre Adapters e LoRA é uma contribuição adequada?	Evitar uma pesquisa excessivamente descritiva.
+O professor espera reprodução do ALTA ou uma extensão experimental?	Definir o grau de originalidade esperado.
+Existe infraestrutura GPU disponível?	Evitar uma metodologia incompatível com os recursos.
+Existe preferência por alguma base médica?	Orientar a escolha dos dados.
+A primeira entrega exige metodologia fechada ou ainda preliminar?	Ajustar a profundidade do documento de dezembro.
+
+Essas perguntas não precisam ser respondidas todas antes de começarmos a estudar, mas algumas precisam ser resolvidas antes de fechar a metodologia.
+
+10. Critérios de qualidade: como saberemos se a proposta está pronta?
+Quero estabelecer uma espécie de controle de qualidade acadêmico.
+Checklist de validação
+0/10
+
+
+
+[ ] O problema de pesquisa está claramente delimitado?
+
+Não confundir VLMs médicos com uma proposta genérica de IA médica.
+
+
+[ ] A lacuna científica está sustentada por artigos?
+
+Não afirmar ineditismo sem uma revisão bibliográfica suficiente.
+
+
+[ ] A hipótese pode ser testada?
+
+Toda hipótese precisa ter experimentos e métricas associados.
+
+
+[ ] Os objetivos correspondem ao problema?
+
+Não incluir geração de laudos ou diagnóstico se não fazem parte da investigação.
+
+
+[ ] A metodologia é reproduzível?
+
+Dados, arquitetura, treinamento, métricas e controles devem estar descritos.
+
+
+[ ] Os experimentos são viáveis?
+
+Validar acesso aos dados, GPU, código e dependências.
+
+
+[ ] As contribuições estão proporcionais ao trabalho?
+
+Não prometer desenvolver uma nova arquitetura se o estudo é comparativo.
+
+
+[ ] As limitações estão reconhecidas?
+
+Considerar generalização, viés dos dados, estabilidade e limitações computacionais.
+
+
+[ ] A bibliografia está consistente?
+
+Priorizar publicações científicas, referências primárias e trabalhos recentes.
+
+
+[ ] A proposta atende à estrutura do professor?
+
+Conferir todas as seções e as duas datas de entrega.
+
+
+Reiniciar checklist
+
+11. Minha orientação estratégica
+Quero deixar três decisões muito claras para não perdermos o direcionamento durante o desenvolvimento.
+
+Primeira: não vamos confundir reprodução com contribuição científica.
+
+O ALTA será nossa referência principal, mas precisamos encontrar uma pergunta que vá além de reproduzir seus resultados.
+
+Segunda: não vamos confundir quantidade de técnicas com qualidade de pesquisa.
+
+Não precisamos utilizar cinco arquiteturas, quatro bases e dez estratégias de treinamento. Precisamos de experimentos bem controlados, fundamentados e suficientes para responder à pergunta.
+
+Terceira: não vamos confundir eficiência computacional com qualidade do modelo.
+
+O objetivo é investigar o compromisso entre essas dimensões. Uma estratégia mais econômica pode apresentar desempenho inferior. Isso não invalida a pesquisa; pode ser justamente um dos resultados mais relevantes.
+12. O que eu quero que tenhamos em mãos ao final
+Ao chegar em 15 de janeiro, quero que você consiga apresentar uma proposta na qual seja possível identificar:
+- Qual problema científico está sendo investigado.
+- Qual é a motivação para investigar esse problema.
+- O que os trabalhos anteriores já resolveram.
+- O que ainda precisa ser investigado.
+- Qual hipótese será testada.
+- Quais modelos e técnicas serão utilizados.
+- Quais bases de dados serão consideradas.
+- Como os experimentos serão realizados.
+- Quais métricas permitirão avaliar os resultados.
+- Quais contribuições científicas são esperadas.
+- Quais limitações podem comprometer a pesquisa.
+E, principalmente, que você consiga explicar tudo isso ao professor, sem depender de decorar o conteúdo da proposta.
+
+13. Nossa primeira atividade prática
+Eu não começaria pelo Overleaf ainda.
+
+Começaria pelo artigo ALTA, pelo código e por uma matriz de investigação. Quero que cada leitura tenha uma finalidade e que cada decisão seja registrada.
+
+Minha sugestão é mantermos quatro documentos de trabalho:
+Documento	Finalidade
+01_fichamento_ALTA.md	Entender profundamente o artigo principal.
+02_matriz_bibliografica.xlsx	Comparar os trabalhos científicos.
+03_definicao_pesquisa.md	Registrar problema, hipótese, objetivos e decisões.
+04_plano_experimental.md	Registrar arquitetura, dados, experimentos e métricas.
+
+Esses documentos serão a base da proposta no Overleaf. Assim, quando começarmos a escrever, não estaremos inventando conteúdo: estaremos organizando decisões que já foram fundamentadas.
+
+Minha recomendação é que nosso próximo passo seja realizar uma análise técnica completa do ALTA, seção por seção, incluindo arquitetura, treinamento, datasets, métricas, código, resultados e limitações. Precisamos descobrir exatamente o que o artigo já entrega antes de decidir onde nossa pesquisa poderá avançar.

@@ -1,0 +1,24 @@
+\begin{table}[htbp]
+\centering
+\caption{Matriz Bibliográfica Comparativa do Estado da Arte.}
+\label{tab:literatura_comparada}
+\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{p{2.3cm}p{2.0cm}p{2.3cm}p{2.5cm}p{2.5cm}X}
+\toprule
+\textbf{Trabalho / Ano} & \textbf{Codificador Visual} & \textbf{Codificador Textual} & \textbf{Estratégia de Treino} & \textbf{Base de Dados} & \textbf{Principais Limitações} \\
+\midrule
+\textbf{ConVIRT} (2020)~\cite{zhang2020convirt} & ResNet-50 & ClinicalBERT & Full Fine-Tuning & MIMIC-CXR / CheXpert & Custo total de treino; representação puramente global; CNN rígida. \\
+\addlinespace
+\textbf{GLoRIA} (2021)~\cite{huang2021gloria} & ResNet-50 / ViT & BioClinicalBERT & Full Fine-Tuning & MIMIC-CXR & Matriz de atenção cruzada local custosa; atualiza todos os pesos. \\
+\addlinespace
+\textbf{MedCLIP} (2022)~\cite{wang2022medclip} & ResNet-50 / Swin-T & BioMedBERT & Desacoplamento Semântico & MIMIC-CXR / CheXpert & Dependência de ontologias e perda da linguagem clínica livre. \\
+\addlinespace
+\textbf{PEFT Med} (2024)~\cite{pmlr2024peftmedical} & ResNet / ViT & N/A (Unimodal) & 17 técnicas PEFT & 6 bases médicas & Estudo estritamente unimodal (classificação/segmentação); não aborda VLMs. \\
+\addlinespace
+\textbf{ALTA} (2025)~\cite{liu2025alta} & ViT-L (MRM) & CXR-BERT & Adapters (ViT) + Congelamento & MIMIC-CXR / CheXpert & Restrito a Adapters específicos; não investigou LoRA; overhead de inferência. \\
+\addlinespace
+\textbf{Nossa Proposta} (2026) & ViT (MRM / ALTA) & CXR-BERT & Comparação: Adapters vs. LoRA vs. Full FT & MIMIC-CXR / CheXpert / RSNA & Delimitado a radiografias de tórax e tarefa de recuperação multimodal. \\
+\bottomrule
+\end{tabularx}
+\end{table}

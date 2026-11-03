@@ -1,0 +1,66 @@
+\section{Proposta Metodológica}
+\label{sec:metodologia}
+
+Esta seção descreve a metodologia planejada para avaliar experimentalmente as hipóteses $H_1$, $H_2$ e $H_3$, estruturada em desenho experimental, preparação dos dados, métricas avaliativas, perfilamento computacional e cronograma.
+
+\subsection{Arquitetura e Formulação dos Experimentos}
+A arquitetura base é o modelo de duplo codificador (\textit{dual-encoder}) do ALTA~\cite{liu2025alta}, composto por um Vision Transformer (ViT Large/Base com patch $16 \times 16$) inicializado com pesos pré-treinados do MRM~\cite{zhou2023mrm} e o codificador textual CXR-BERT~\cite{boecking2022cxrbert}.
+
+O plano experimental é estruturado em quatro experimentos controlados, sistematizados na Tabela~\ref{tab:plano_experimentos}:
+
+\begin{enumerate}
+    \item \textbf{Experimento E1 (Fine-Tuning Convencional):} Todos os parâmetros do ViT e camadas de projeção são atualizados via retropropagação de gradientes, com o CXR-BERT congelado ou ativo, definindo o limite superior (\textit{upper bound}) de capacidade de representação e de consumo de recursos.
+    \item \textbf{Experimento E2 (Módulos Adaptadores - ALTA Original):} O Vision Transformer original permanece estritamente congelado. São treinados os módulos adaptadores sequenciais (na atenção) e paralelos (no MLP com $\alpha = 0.5$ e taxa de redução $r_{\text{mlp}} = 0.25$), além das cabeças de projeção e embeddings temporais e de vista.
+    \item \textbf{Experimento E3 (Adaptação de Baixo Posto - LoRA):}
+    \begin{itemize}
+        \item \textit{E3-ViT:} Injeção de matrizes LoRA ($W = W_0 + \frac{\alpha_{\text{lora}}}{r} B A$) nas projeções de atenção ($W_q, W_v$) de todos os blocos do Vision Transformer, avaliando ranks $r \in \{4, 8, 16\}$.
+        \item \textit{E3-Sym:} Injeção simétrica de LoRA tanto nas camadas de atenção do ViT quanto nas camadas de atenção do codificador CXR-BERT.
+    \end{itemize}
+    \item \textbf{Experimento E4 (Sensibilidade à Redução de Dados):} Avaliação de resiliência ao sobreajuste treinando as configurações ótimas de E1, E2 e E3 com fatias reduzidas de dados pareados de treinamento do MIMIC-CXR: 100\%, 50\%, 25\% e 10\%.
+\end{enumerate}
+
+\input{tabelas/plano-experimentos}
+
+\subsection{Bases de Dados e Protocolo de Divisão por Paciente}
+Para prevenir vazamento de dados (\textit{data leakage}), a divisão entre treinamento, validação e teste é realizada estritamente no nível do \textbf{identificador do paciente (\textit{patient ID})}:
+
+\begin{itemize}
+    \item \textbf{MIMIC-CXR-JPG (v2.0.0):} Conjunto primário de treinamento com pares imagem-laudo. Os laudos são processados para isolar as seções clínicas \textit{Findings} e \textit{Impression}. Imagens são redimensionadas para $224 \times 224$ pixels com interpolação bicúbica.
+    \item \textbf{CheXpert 5x200:} Conjunto de avaliação de recuperação multimodal contendo 200 radiografias e relatórios para cinco condições clínicas maiores (Atelectasia, Cardiomegalia, Consolidação, Edema e Derrame Pleural).
+    \item \textbf{RSNA Pneumonia:} Conjunto de teste para validação cruzada externa de alinhamento zero-shot.
+\end{itemize}
+
+\subsection{Controle Experimental e Hiperparâmetros}
+Para isolar a técnica de adaptação como única fonte de variabilidade, todos os hiperparâmetros são fixados:
+\begin{itemize}
+    \item Otimizador: AdamW ($\beta_1=0.9, \beta_2=0.95$, decaimento de peso de 0.05 para pesos densos e 0.0 para bias e LayerNorm);
+    \item Taxa de aprendizado inicial: $1.5 \times 10^{-4}$ com escalonamento por cosseno (\textit{cosine annealing}) e 5 épocas de aquecimento linear (\textit{warmup});
+    \item Tamanho de lote efetivo: 128 (obtido com tamanho de lote físico de 32 e 4 passos de acumulação de gradiente);
+    \item Precisão mista automática (PyTorch AMP com FP16/BF16);
+    \item Repetição dos ensaios em 3 sementes aleatórias distintas (42, 123 e 456) para análise estatística com teste pareado de Wilcoxon.
+\end{itemize}
+
+\subsection{Métricas de Avaliação}
+\begin{enumerate}
+    \item \textbf{Métricas de Alinhamento Multimodal:}
+    \begin{itemize}
+        \item $\text{Recall}@K$ ($K \in \{1, 5, 10\}$) nas direções Imagem $\to$ Texto e Texto $\to$ Imagem;
+        \item Posição Mediana (\textit{Median Rank} - $\text{MedR}$) do laudo ou imagem correspondente.
+    \end{itemize}
+    \item \textbf{Métricas de Eficiência Computacional:}
+    \begin{itemize}
+        \item Contagem de parâmetros treináveis absolutos e relativos (\%);
+        \item Pico máximo de memória GPU consumida (\textit{Peak VRAM} em GB), monitorado via \texttt{torch.cuda.max\_memory\_allocated()};
+        \item Tempo médio por época e custo total acumulado em \textit{GPU-hours};
+        \item Latência de inferência (em milissegundos) para 1.000 amostras com lote unitário.
+    \end{itemize}
+\end{enumerate}
+
+A correlação entre as metas de investigação, as evidências necessárias e os respectivos métodos de comprovação experimental está estruturada na Tabela~\ref{tab:matriz_alinhamento}.
+
+\input{tabelas/matriz-alinhamento}
+
+\subsection{Cronograma de Execução}
+As etapas da pesquisa e os marcos de entrega intermediária (07 de dezembro de 2026) e definitiva (15 de janeiro de 2027) estão organizados no cronograma apresentado na Tabela~\ref{tab:cronograma}.
+
+\input{tabelas/cronograma}

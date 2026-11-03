@@ -1,0 +1,12 @@
+\section{Considerações sobre o Levantamento Bibliográfico}
+\label{sec:consideracoes_bibliograficas}
+
+A síntese dos trabalhos analisados aponta para três aspectos centrais que fundamentam a realização deste estudo:
+
+\begin{enumerate}
+    \item \textbf{Aplicação de PEFT em modelos multimodais médicos:} Embora técnicas eficientes de adaptação tenham sua viabilidade estabelecida em modelos de linguagem e em visão computacional unimodal, a avaliação comparativa direta entre diferentes famílias de PEFT (módulos residuais versus aproximações de baixo posto) permanece pouco explorada em modelos de alinhamento imagem-laudo radiológico.
+    \item \textbf{Impacto estrutural de Adapters versus LoRA:} O ALTA~\cite{liu2025alta} demonstrou a eficácia do uso de adaptadores em conjunto com modelos visuais pré-treinados por mascaramento. No entanto, adaptadores acrescentam blocos funcionais em série e paralelo que alteram o grafo de computação e introduzem sobrecusto de latência em tempo de inferência. A técnica LoRA~\cite{hu2022lora} oferece a possibilidade teórica de obter alinhamento similar sem alterar o número final de operações em inferência, hipótese que demanda validação empírica nesse domínio.
+    \item \textbf{Controle de variáveis experimentais:} Para que a comparação entre estratégias de adaptação seja metodologicamente válida, é indispensável que o modelo base, as divisões dos dados no nível de paciente e os hiperparâmetros de otimização permaneçam constantes entre os ensaios, isolando a técnica de parametrização como única variável independente.
+\end{enumerate}
+
+Dessa forma, o projeto se posiciona não como uma replicação direta de resultados prévios, mas como uma investigação experimental controlada orientada a caracterizar empiricamente o compromisso entre custo computacional e qualidade do alinhamento multimodal em radiografia.

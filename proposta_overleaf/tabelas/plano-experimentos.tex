@@ -1,0 +1,22 @@
+\begin{table}[htbp]
+\centering
+\caption{Quadro Resumo do Desenho Experimental Planejado.}
+\label{tab:plano_experimentos}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{p{2.0cm}p{3.2cm}Xp{4.2cm}}
+\toprule
+\textbf{Identificador} & \textbf{Estratégia} & \textbf{Configuração dos Parâmetros} & \textbf{Questão Respondida} \\
+\midrule
+\textbf{E1} & Fine-Tuning Convencional (\textit{Full FT}) & Todos os pesos do ViT e cabeças de projeção treináveis & Qual o teto de alinhamento e o custo máximo de recursos? \\
+\addlinespace
+\textbf{E2} & Módulos Adaptadores (\textit{Adapters}) & Backbone ViT congelado; Adapters treináveis na Atenção e MLP ($r_{\text{mlp}}=0.25$) & Qual a economia e eficácia do método ALTA padrão? \\
+\addlinespace
+\textbf{E3-ViT} & Adaptação de Baixo Posto no ViT & Backbone congelado; LoRA em $W_q, W_v$ do ViT ($r \in \{4, 8, 16\}$) & O LoRA supera os Adapters em eficiência e alinhamento? \\
+\addlinespace
+\textbf{E3-Sym} & LoRA Simétrico & LoRA injetado no ViT e nas camadas de atenção do CXR-BERT & A adaptação multimodal conjunta melhora o alinhamento? \\
+\addlinespace
+\textbf{E4} & Redução de Dados (\textit{Data-Efficiency}) & Avaliação dos melhores métodos com 100\%, 50\%, 25\% e 10\% dos dados & Qual método resiste melhor à escassez de pares clínicos? \\
+\bottomrule
+\end{tabularx}
+\end{table}

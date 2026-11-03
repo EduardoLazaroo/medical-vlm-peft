@@ -1,0 +1,22 @@
+\begin{table}[htbp]
+\centering
+\caption{Matriz de Alinhamento: Metas da Pesquisa versus Evidências e Métodos de Verificação.}
+\label{tab:matriz_alinhamento}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{p{4.2cm}p{4.8cm}X}
+\toprule
+\textbf{Meta de investigação} & \textbf{Evidência necessária} & \textbf{Método de comprovação} \\
+\midrule
+Redução de parâmetros treináveis & Contagem de parâmetros ajustáveis & Tabulação quantitativa exata de pesos e proporção \% treinável \\
+\addlinespace
+Redução do custo computacional & Perfilamento de VRAM, tempo e consumo energético & Medição em tempo real com \texttt{torch.cuda.max\_memory\_allocated} e GPU-hours \\
+\addlinespace
+Preservação da qualidade de alinhamento & Manutenção das taxas de recuperação imagem-texto & Avaliação de $\text{Recall}@1, 5, 10$ e \textit{Median Rank} em CheXpert 5x200 ($I \to T$ e $T \to I$) \\
+\addlinespace
+Resiliência à escassez de dados pareados & Comparação de curvas de decaimento de alinhamento & Teste em subamostras de 10\%, 25\%, 50\% e 100\% dos pares do MIMIC-CXR \\
+\addlinespace
+Robustez e significância estatística & Reprodutibilidade e intervalos de confiança & Três execuções com sementes aleatórias distintas e teste pareado de Wilcoxon \\
+\bottomrule
+\end{tabularx}
+\end{table}

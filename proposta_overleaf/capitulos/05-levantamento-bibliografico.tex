@@ -1,0 +1,32 @@
+\section{Levantamento Bibliográfico}
+\label{sec:levantamento}
+
+A literatura relacionada a este projeto abrange quatro tópicos complementares: modelos de visão e linguagem para radiografia, métodos de adaptação eficiente de parâmetros (PEFT), bases de dados e protocolos experimentais, e métricas de avaliação multimodal.
+
+\subsection{Modelos de Visão e Linguagem em Radiografia}
+A aplicação de treinamento contrastivo a dados médicos foi introduzida inicialmente pelo ConVIRT~\cite{zhang2020convirt}, que demonstrou a utilidade do pareamento entre radiografias de tórax e laudos textuais sem necessidade de anotações manuais de classes. O ConVIRT utilizou uma ResNet-50 convencional e ajustou a totalidade dos pesos dos codificadores, com representações estritamente globais.
+
+O modelo GLoRIA~\cite{huang2021gloria} estendeu essa linha ao incorporar alinhamento em múltiplos níveis de granularidade: global (exame-laudo) e local (sub-regiões da imagem e termos do laudo). Apesar de obter bons resultados em recuperação e classificação, a computação da atenção cruzada local durante todo o treinamento requer recursos substanciais de memória e processamento.
+
+O MedCLIP~\cite{wang2022medclip} propôs reduzir a dependência de pares estritos utilizando ontologias médicas para agrupamento semântico de textos, mitigando o problema de pares falso-negativos no lote. Já o BioMedCLIP~\cite{zhang2023biomedclip} realizou pré-treinamento em larga escala sobre 15 milhões de figuras biomédicas do PubMed Central, priorizando cobertura ampla em detrimento da especificidade da radiografia torácica.
+
+Recentemente, Liu et al.~\cite{liu2025alta} desenvolveram o ALTA, que integra um codificador visual Vision Transformer pré-treinado por mascaramento (MRM)~\cite{zhou2023mrm} ao codificador de texto CXR-BERT~\cite{boecking2022cxrbert}. Ao congelar o codificador visual e introduzir módulos adaptadores residuais, o ALTA obteve resultados competitivos na recuperação de exames atualizando aproximadamente 8\% dos parâmetros.
+
+\subsection{Métodos de Adaptação Eficiente (PEFT)}
+O conceito de módulos adaptadores foi formalizado por Houlsby et al.~\cite{houlsby2019adapter}, consistindo em blocos de projeção gargalo inseridos entre as camadas de um modelo base congelado. Em contrapartida, Hu et al.~\cite{hu2022lora} propuseram o LoRA, fundamentado na hipótese de que as variações de pesos em redes pré-treinadas operam em um subespaço de posto intrínseco reduzido. O LoRA parametriza a matriz de atualização por meio do produto de duas matrizes menores, permitindo que a atualização seja fundida aos pesos originais após o treino.
+
+No contexto de imagens médicas, o levantamento publicado por Silva et al.~\cite{pmlr2024peftmedical} no âmbito do MIDL 2024 avaliou 17 métodos de PEFT em diversas modalidades de imagem. O estudo concluiu que métodos eficientes frequentemente atingem desempenho equivalente ou superior ao ajuste fino completo em tarefas de classificação e segmentação médica. Contudo, aquele benchmark restringiu-se ao domínio unimodal de visão, sem avaliar o comportamento de PEFT em tarefas multimodais de alinhamento imagem-texto.
+
+\subsection{Bases de Dados Radiológicas}
+O conjunto MIMIC-CXR-JPG~\cite{johnson2019mimic} é amplamente utilizado como referência para modelos multimodais em radiologia torácica, fornecendo exames pareados com laudos clínicos textuais não estruturados. Para fins de avaliação padronizada de recuperação cruzada e classificação \textit{zero-shot}, conjuntos como CheXpert 5x200~\cite{irvin2019chexpert} e RSNA Pneumonia~\cite{shih2019rsna} fornecem amostras anotadas por especialistas independentes dos dados de treino.
+
+\subsection{Métricas de Eficiência e Alinhamento}
+A avaliação de modelos multimodais requer a análise conjunta de duas dimensões:
+\begin{itemize}
+    \item \textbf{Eficácia de Alinhamento:} Medida por $\text{Recall}@K$ ($K \in \{1, 5, 10\}$) e posição mediana (\textit{Median Rank} -- $\text{MedR}$) nas direções Imagem $\to$ Texto e Texto $\to$ Imagem;
+    \item \textbf{Eficiência Computacional:} Avaliada por contagem de parâmetros treináveis, pico de alocação de memória de vídeo (\textit{VRAM}), tempo por época e GPU-horas despendidas.
+\end{itemize}
+
+As abordagens consolidadas na literatura e as especificações metodológicas deste projeto são sintetizadas na Tabela~\ref{tab:literatura_comparada}.
+
+\input{tabelas/comparacao-artigos}
