@@ -8,11 +8,11 @@ O objetivo geral deste trabalho é comparar experimentalmente o desempenho e o c
 A pesquisa contempla os seguintes objetivos específicos:
 
 \begin{enumerate}
-    \item Analisar a arquitetura do modelo ALTA~\cite{liu2025alta}, mapeando o fluxo de dados no codificador visual (Vision Transformer com MRM), no codificador textual (CXR-BERT) e nos objetivos de perda contrastiva global e local;
-    \item Implementar módulos de adaptação de baixo posto (\textit{LoRA}) compatíveis com as projeções lineares de atenção e camadas densas do codificador visual e textual;
+    \item Analisar o ALTA~\cite{lian2025alta}, incluindo adapters visuais e textuais, alinhamento global e local e perdas de reconstrução de imagem e texto;
+    \item Aplicar \textit{LoRA} às projeções de atenção visual, preservando a política textual e o ALTA original como referência;
     \item Estruturar o protocolo experimental para garantir a uniformidade das divisões de dados por paciente, sementes aleatórias e hiperparâmetros de treinamento entre as abordagens avaliadas;
-    \item Executar ensaios experimentais sob as configurações de \textit{Full Fine-Tuning}, \textit{Adapters} e \textit{LoRA}, coletando parâmetros treináveis, memória de vídeo alocada, tempo por época e GPU-horas;
-    \item Avaliar a qualidade do alinhamento multimodal resultante em tarefas de recuperação cruzada imagem-texto e texto-imagem nas bases CheXpert 5x200 e MIMIC-CXR, com foco em $\text{Recall}@K$ e \textit{Median Rank};
-    \item Realizar estudos de sensibilidade variando a disponibilidade de dados de treinamento (100\%, 50\%, 25\% e 10\%) para caracterizar a estabilidade de cada método frente à escassez de pares imagem-texto;
+    \item Executar ensaios de ajuste visual, ALTA original e \textit{LoRA} visual, coletando parâmetros treináveis, memória de vídeo alocada, tempo por época e GPU-horas;
+    \item Avaliar recuperação por estudo em ambas as direções com $\text{Recall}@K$ e \textit{Median Rank}, distinguindo-a da precisão por categoria no CheXpert 5x200;
+    \item Se houver viabilidade, realizar estudos de sensibilidade variando a disponibilidade de dados de treinamento para caracterizar o comportamento de cada método frente à escassez de pares imagem-texto;
     \item Sintetizar os resultados obtidos em formato de artigo científico e proposta final com as recomendações práticas de uso de PEFT no domínio radiológico.
 \end{enumerate}

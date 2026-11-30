@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+
+# Dados e pesos obtidos separadamente não devem ser incluídos no repositório.
+alta_repo/MIMIC-CXR_dataset/*
+!alta_repo/MIMIC-CXR_dataset/put_train.csv_here
+alta_repo/ALTA_weights/*
+!alta_repo/ALTA_weights/put_ALTA.pth_here
+alta_repo/vision_encoder_weights/*
+!alta_repo/vision_encoder_weights/put_MRM.pth_here
+alta_repo/BiomedVLP-CXR-BERT-specialized/
+alta_repo/ALTA_results/
+/data/
+/outputs/

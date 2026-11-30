@@ -1,33 +1,53 @@
 """
-Script de perfilamento experimental: comparativo de eficiência entre
-Full Fine-Tuning, Adapters (ALTA) e LoRA (r=4, 8, 16).
+Contagem comparativa de parâmetros em um encoder visual simplificado.
+Este script não treina nem avalia o modelo multimodal ALTA.
 """
 
 import os
 import sys
-from typing import Dict, List
+from typing import List, Optional, Tuple
+
 import torch
 import torch.nn as nn
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "alta_repo")))
 
-from src.peft_modules import LoRALinear, inject_lora, configure_trainable_parameters
-from src.profiler import ModelProfiler
 from alta_repo.adapter_block import Block as ALTABlock
+from src.peft_modules import configure_trainable_parameters, inject_lora
+from src.profiler import ModelProfiler
+
+
+class BaseVisionBlock(ALTABlock):
+    """Bloco do ALTA sem as ramificações de adapters."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        del self.attn_adapter
+        del self.mlp_adapter
+
+    def forward(
+        self, x: torch.Tensor, attention_mask: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
+        attention = self.ls1(self.attn(self.norm1(x), attention_mask=attention_mask))
+        x = x + self.drop_path1(attention)
+        return x + self.drop_path2(self.ls2(self.mlp(self.norm2(x))))
 
 
 class RepresentativeVisionEncoder(nn.Module):
-    """
-    Estrutura de Vision Transformer (ViT-B) com 12 camadas,
-    utilizando os blocos com adaptadores originais do ALTA.
-    """
+    """ViT visual simplificado, com adapters opcionais do bloco ALTA."""
 
-    def __init__(self, embed_dim: int = 768, depth: int = 12, num_heads: int = 12):
+    def __init__(
+        self,
+        embed_dim: int = 768,
+        depth: int = 12,
+        num_heads: int = 12,
+        use_adapters: bool = False,
+    ):
         super().__init__()
-        self.embed_dim = embed_dim
+        block_type = ALTABlock if use_adapters else BaseVisionBlock
         self.blocks = nn.ModuleList([
-            ALTABlock(dim=embed_dim, num_heads=num_heads, mlp_ratio=4.0)
+            block_type(dim=embed_dim, num_heads=num_heads, mlp_ratio=4.0, qkv_bias=True)
             for _ in range(depth)
         ])
         self.norm = nn.LayerNorm(embed_dim)
@@ -38,102 +58,142 @@ class RepresentativeVisionEncoder(nn.Module):
             nn.Linear(256, 128),
         )
 
+        if use_adapters:
+            # Match the zero-output adapter initialization in the full ALTA model.
+            for block in self.blocks:
+                for adapter in (block.attn_adapter, block.mlp_adapter):
+                    nn.init.zeros_(adapter.D_fc2.weight)
+                    nn.init.zeros_(adapter.D_fc2.bias)
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        for blk in self.blocks:
-            x = blk(x)
-        x = self.norm(x)
-        cls_token = x[:, 0]
-        proj = self.projection_head(cls_token)
-        return proj
+        for block in self.blocks:
+            x = block(x)
+        return self.projection_head(self.norm(x)[:, 0])
+
+
+def build_model(
+    mode: str,
+    lora_r: int = 0,
+    embed_dim: int = 768,
+    depth: int = 12,
+    num_heads: int = 12,
+) -> Tuple[RepresentativeVisionEncoder, List[str]]:
+    if mode not in {"full_ft", "adapters", "lora"}:
+        raise ValueError(f"Unknown benchmark mode: {mode}")
+    if (mode == "lora" and lora_r <= 0) or (mode != "lora" and lora_r != 0):
+        raise ValueError("A positive LoRA rank is required only in lora mode")
+
+    model = RepresentativeVisionEncoder(
+        embed_dim=embed_dim,
+        depth=depth,
+        num_heads=num_heads,
+        use_adapters=mode == "adapters",
+    )
+    targets = []
+    if mode == "lora":
+        expected = [
+            f"blocks.{i}.attn.{name}"
+            for i in range(depth)
+            for name in ("qkv", "proj")
+        ]
+        targets = list(inject_lora(
+            model, target_names=expected, r=lora_r, lora_alpha=lora_r * 2
+        ))
+        if targets != expected:
+            raise RuntimeError(f"Unexpected LoRA target layers: {targets}")
+
+    auxiliary = ["projection_head", "norm"] + [
+        f"blocks.{i}.{name}"
+        for i in range(depth)
+        for name in ("norm1", "norm2")
+    ]
+    configure_trainable_parameters(
+        model, mode=mode, extra_trainable=auxiliary
+    )
+    return model, targets
 
 
 def run_benchmark():
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"[INFO] Dispositivo de execução: {device.upper()}")
-
     configs = [
-        {"name": "E1: Full Fine-Tuning", "mode": "full_ft", "lora_r": 0},
-        {"name": "E2: ALTA Adapters (Original)", "mode": "adapters", "lora_r": 0},
-        {"name": "E3a: LoRA (r=4)", "mode": "lora", "lora_r": 4},
-        {"name": "E3b: LoRA (r=8)", "mode": "lora", "lora_r": 8},
-        {"name": "E3c: LoRA (r=16)", "mode": "lora", "lora_r": 16},
+        ("E1: Full fine-tuning", "full_ft", 0),
+        ("E2: Adapters (blocos ALTA)", "adapters", 0),
+        ("E3a: LoRA (r=4)", "lora", 4),
+        ("E3b: LoRA (r=8)", "lora", 8),
+        ("E3c: LoRA (r=16)", "lora", 16),
     ]
 
     results = []
-    dummy_input = torch.randn(2, 197, 768, device=device)
+    lora_targets = []
+    for name, mode, rank in configs:
+        print(f"[INFO] Contando parâmetros: {name}")
+        torch.manual_seed(42)
+        model, targets = build_model(mode=mode, lora_r=rank)
+        if targets:
+            lora_targets = targets
 
-    for cfg in configs:
-        print(f"[INFO] Avaliando: {cfg['name']}")
-        model = RepresentativeVisionEncoder(embed_dim=768, depth=12, num_heads=12).to(device)
-
-        if cfg["lora_r"] > 0:
-            for n, p in model.named_parameters():
-                if "adapter" in n.lower():
-                    p.requires_grad = False
-            inject_lora(model, target_names=["qkv", "proj"], r=cfg["lora_r"], lora_alpha=cfg["lora_r"] * 2)
-
-        stats = configure_trainable_parameters(
-            model,
-            mode=cfg["mode"],
-            extra_trainable=["projection_head", "norm"]
+        counts = ModelProfiler(model, device="cpu").count_parameters()
+        results.append((name, counts))
+        print(
+            f"       Treináveis: {counts['trainable_params']:,} "
+            f"({counts['trainable_pct']:.2f}%)"
         )
-
-        profiler = ModelProfiler(model, device=device)
-        param_counts = profiler.count_parameters()
-        latency = profiler.measure_latency(dummy_input, num_warmup=1, num_runs=3, is_training=False)
-
-        res = {
-            "Configuração": cfg["name"],
-            "Total Parâmetros": param_counts["total_params"],
-            "Parâmetros Treináveis": param_counts["trainable_params"],
-            "Treináveis (%)": f"{param_counts['trainable_pct']:.2f}%",
-            "Tamanho Modelo (MB)": f"{param_counts['model_size_mb']:.1f} MB",
-            "Memória Otimizador (MB)": f"{param_counts['optimizer_overhead_mb']:.1f} MB",
-            "Latência Inferência (ms)": f"{latency['avg_latency_ms']:.2f} ms",
-        }
-        results.append(res)
-        print(f"       Parâmetros treináveis: {param_counts['trainable_params']:,} ({param_counts['trainable_pct']:.2f}%)")
-        print(f"       Memória do otimizador: {param_counts['optimizer_overhead_mb']:.2f} MB")
-        print(f"       Latência média: {latency['avg_latency_ms']:.2f} ms")
+        del model
 
     headers = [
         "Configuração",
-        "Total de Parâmetros",
-        "Parâmetros Treináveis",
-        "Treináveis (%)",
-        "Memória do Otimizador (MB)",
-        "Latência de Inferência (ms)",
+        "Parâmetros totais",
+        "Parâmetros treináveis",
+        "Treináveis",
+        "Estados AdamW estimados (MiB)",
+        "AdamW + gradientes estimados (MiB)",
     ]
-
     lines = [
-        "# Resultados do Perfilamento de Parâmetros e Memória (Arquitetura ALTA)\n",
-        "Dados obtidos no perfilamento experimental comparativo sob o modelo Vision Transformer (ViT-B com 12 camadas, dimensão de embedding 768 e cabeças de projeção):\n",
+        "# Contagem de parâmetros e estimativa de memória (encoder visual simplificado)",
+        "",
+        "Perfil estático de um ViT visual simplificado (12 blocos, dimensão 768), "
+        "com pesos aleatórios e semente 42. A contagem foi executada em CPU; "
+        "nenhum treinamento ou inferência foi medido.",
+        "",
         "| " + " | ".join(headers) + " |",
-        "| " + " | ".join([":---" if i == 0 else ":---:" for i in range(len(headers))]) + " |",
+        "| " + " | ".join([":---"] + [":---:"] * (len(headers) - 1)) + " |",
     ]
+    for name, counts in results:
+        lines.append(
+            f"| {name} | {counts['total_params']:,} | {counts['trainable_params']:,} | "
+            f"{counts['trainable_pct']:.2f}% | {counts['optimizer_state_mb']:.2f} | "
+            f"{counts['optimizer_overhead_mb']:.2f} |"
+        )
 
-    for r in results:
-        row = [
-            r["Configuração"],
-            f"{r['Total Parâmetros']:,}",
-            f"{r['Parâmetros Treináveis']:,}",
-            r["Treináveis (%)"],
-            f"{r['Memória Otimizador (MB)']}",
-            f"{r['Latência Inferência (ms)']}",
-        ]
-        lines.append("| " + " | ".join(row) + " |")
-
-    lines.append("\n---")
-    lines.append("\n## Observações Experimentais\n")
-    lines.append("1. **Memória de estado do otimizador (AdamW):** O ajuste convencional completo aloca mais de 1.050 MB de memória apenas para manter os estados de primeiro e segundo momentos dos parâmetros atualizados. A utilização de LoRA com rank $r=8$ reduz essa demanda para 8,3 MB, diminuindo o overhead de otimizador em mais de 99%.")
-    lines.append("2. **Parâmetros treináveis:** Os adaptadores do ALTA demandam o ajuste de 7.369.600 parâmetros (~7,98% do total). O LoRA com $r=8$ restringe a atualização a 722.304 parâmetros (~0,78%), operando com menos de um décimo dos parâmetros dos adaptadores.")
-    lines.append("3. **Latência de inferência e fusão de pesos:** Enquanto os adaptadores requerem a passagem sequencial por camadas lineares adicionais durante a inferência, os pesos do LoRA podem ser fundidos na matriz de pesos original antes da execução em ambiente de produção, mantendo a latência equivalente à do modelo base.")
-
-    report_content = "\n".join(lines)
-    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "benchmark_results.md"))
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write(report_content)
-
+    lines.extend([
+        "",
+        "## Escopo e limitações",
+        "",
+        "- E1 e E3 usam o mesmo backbone sem adapters; E2 acrescenta os adapters "
+        "dos blocos ALTA. Todas as variantes usam a mesma semente e inicialização "
+        "do backbone; os adapters começam com saída nula.",
+        "- Em E2 e E3, as camadas de normalização e a cabeça de projeção também "
+        "são treináveis. Os números referem-se apenas a este encoder simplificado, "
+        "não ao modelo ALTA completo, que também possui adapters textuais.",
+        "- LoRA é aplicado à projeção QKV conjunta (consulta, chave e valor) e "
+        "à projeção de saída da atenção, não apenas a Q e V.",
+        "- A memória é uma estimativa em FP32: 8 bytes por parâmetro treinável "
+        "para os dois estados AdamW e mais 4 bytes para seu gradiente, supondo "
+        "que todos recebam gradientes. Não inclui pesos, ativações, custos "
+        "adicionais do otimizador ou pico de memória real.",
+        "- Não foram medidos Recall@K, tempo de treinamento, pico de VRAM, "
+        "GPU-hours ou latência de inferência. Sem dados reais, pesos pré-treinados, "
+        "encoder textual e treinamento, este perfil não demonstra alinhamento.",
+        "",
+        "## Camadas LoRA injetadas",
+        "",
+        *[f"- `{target}`" for target in lora_targets],
+        "",
+    ])
+    output_path = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "benchmark_results.md")
+    )
+    with open(output_path, "w", encoding="utf-8") as output:
+        output.write("\n".join(lines))
     print(f"\n[OK] Resultados salvos em: {output_path}")
 
 

@@ -10,13 +10,13 @@
 \midrule
 Redução de parâmetros treináveis & Contagem de parâmetros ajustáveis & Tabulação quantitativa exata de pesos e proporção \% treinável \\
 \addlinespace
-Redução do custo computacional & Perfilamento de VRAM, tempo e consumo energético & Medição em tempo real com \texttt{torch.cuda.max\_memory\_allocated} e GPU-hours \\
+Redução do custo computacional & Perfilamento de VRAM e tempo & Medição do pico de memória, duração e GPU-hours \\
 \addlinespace
-Preservação da qualidade de alinhamento & Manutenção das taxas de recuperação imagem-texto & Avaliação de $\text{Recall}@1, 5, 10$ e \textit{Median Rank} em CheXpert 5x200 ($I \to T$ e $T \to I$) \\
+Preservação da qualidade de alinhamento & Diferença E3--E2 e incerteza por paciente & Recall@5 primário; margem preliminar de 3 p.p. e bootstrap pareado \\
 \addlinespace
-Resiliência à escassez de dados pareados & Comparação de curvas de decaimento de alinhamento & Teste em subamostras de 10\%, 25\%, 50\% e 100\% dos pares do MIMIC-CXR \\
+Sensibilidade à escassez de dados (opcional) & Comparação do alinhamento entre frações de dados & Teste em subamostras dos pares de treinamento \\
 \addlinespace
-Robustez e significância estatística & Reprodutibilidade e intervalos de confiança & Três execuções com sementes aleatórias distintas e teste pareado de Wilcoxon \\
+Variabilidade experimental & Resultados por execução e incerteza & Repetições com sementes distintas e análise adequada ao tamanho amostral \\
 \bottomrule
 \end{tabularx}
 \end{table}

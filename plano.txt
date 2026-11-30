@@ -592,67 +592,68 @@ O professor espera reprodução do ALTA ou uma extensão experimental?	Definir o
 Existe infraestrutura GPU disponível?	Evitar uma metodologia incompatível com os recursos.
 Existe preferência por alguma base médica?	Orientar a escolha dos dados.
 A primeira entrega exige metodologia fechada ou ainda preliminar?	Ajustar a profundidade do documento de dezembro.
+O ajuste convencional deve abranger apenas o encoder visual, mantendo o textual congelado?	Garantir que a referência seja comparável às estratégias PEFT.
+Há acesso autorizado aos dois projetos MIMIC e uma fonte alternativa para os pesos ALTA?	Viabilizar os pares imagem-laudo e a avaliação de referência.
+Qual diferença de recuperação seria cientificamente relevante?	Definir o critério de interpretação antes dos experimentos.
 
 Essas perguntas não precisam ser respondidas todas antes de começarmos a estudar, mas algumas precisam ser resolvidas antes de fechar a metodologia.
 
 10. Critérios de qualidade: como saberemos se a proposta está pronta?
 Quero estabelecer uma espécie de controle de qualidade acadêmico.
 Checklist de validação
-0/10
+4/10 — autoavaliação preliminar em 30 de novembro de 2026.
 
 
 
-[ ] O problema de pesquisa está claramente delimitado?
+[x] O problema de pesquisa está claramente delimitado?
 
 Não confundir VLMs médicos com uma proposta genérica de IA médica.
 
 
 [ ] A lacuna científica está sustentada por artigos?
 
-Não afirmar ineditismo sem uma revisão bibliográfica suficiente.
+A revisão precisa ser ampliada antes de afirmar ineditismo.
 
 
 [ ] A hipótese pode ser testada?
 
-Toda hipótese precisa ter experimentos e métricas associados.
+As métricas estão propostas, mas o critério de diferença aceitável ainda precisa ser justificado.
 
 
-[ ] Os objetivos correspondem ao problema?
+[x] Os objetivos correspondem ao problema?
 
 Não incluir geração de laudos ou diagnóstico se não fazem parte da investigação.
 
 
 [ ] A metodologia é reproduzível?
 
-Dados, arquitetura, treinamento, métricas e controles devem estar descritos.
+Dados, positivos de recuperação, integração ao ALTA e configurações ainda precisam ser validados.
 
 
 [ ] Os experimentos são viáveis?
 
-Validar acesso aos dados, GPU, código e dependências.
+O acesso aos dados e pesos e a execução completa em GPU ainda não foram comprovados.
 
 
-[ ] As contribuições estão proporcionais ao trabalho?
+[x] As contribuições estão proporcionais ao trabalho?
 
 Não prometer desenvolver uma nova arquitetura se o estudo é comparativo.
 
 
-[ ] As limitações estão reconhecidas?
+[x] As limitações estão reconhecidas?
 
 Considerar generalização, viés dos dados, estabilidade e limitações computacionais.
 
 
 [ ] A bibliografia está consistente?
 
-Priorizar publicações científicas, referências primárias e trabalhos recentes.
+Revisar as citações, referências primárias e literatura recente.
 
 
 [ ] A proposta atende à estrutura do professor?
 
-Conferir todas as seções e as duas datas de entrega.
+As seções existem, mas a conformidade com o modelo do professor ainda precisa ser confirmada.
 
-
-Reiniciar checklist
 
 11. Minha orientação estratégica
 Quero deixar três decisões muito claras para não perdermos o direcionamento durante o desenvolvimento.

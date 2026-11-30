@@ -49,8 +49,7 @@
 
 \author{
     \textbf{Eduardo}\\[0.3em]
-    \small Programa de Pós-Graduação em Ciência da Computação\\
-    \small Universidade Federal / Instituição de Ensino Superior
+    \small Instituição e orientador: a confirmar
 }
 
 \date{Dezembro de 2026}
@@ -61,7 +60,7 @@
 \thispagestyle{empty}
 
 \begin{abstract}
-\noindent A adaptação de Modelos de Visão e Linguagem (VLMs) para o domínio médico impõe desafios computacionais decorrentes do volume de parâmetros das arquiteturas neurais e da complexidade dos laudos radiológicos. Embora abordagens de \textit{Parameter-Efficient Fine-Tuning} (PEFT), como módulos adaptadores (\textit{Adapters}), tenham sido aplicadas sobre codificadores visuais pré-treinados por mascaramento no modelo ALTA (\textit{IEEE TMI, 2025}), a literatura atual não dispõe de uma comparação experimental controlada frente a métodos de baixo posto (\textit{LoRA}) no alinhamento imagem-relatório. Este trabalho propõe uma avaliação comparativa sistemática entre \textit{Full Fine-Tuning}, \textit{Adapters} e \textit{LoRA}, mensurando os parâmetros atualizados, o consumo de memória de vídeo e o tempo de treinamento, juntamente com métricas de recuperação multimodal ($\text{Recall}@K$ e \textit{Median Rank}) nas bases MIMIC-CXR-JPG, CheXpert e RSNA. Adicionalmente, o estudo investiga a sensibilidade de cada técnica frente a reduções graduais no volume de pares de treinamento disponíveis.
+\noindent A adaptação de Modelos de Visão e Linguagem (VLMs) para o domínio médico impõe desafios computacionais decorrentes do volume de parâmetros e da complexidade dos laudos radiológicos. O ALTA (\textit{IEEE TMI, 2025}) aplica adaptadores aos encoders visual e textual. Esta proposta preserva o ALTA original e compara seus adaptadores visuais com ajuste visual convencional e LoRA visual, mantendo a política textual comum. Pretende-se mensurar parâmetros treináveis, memória de vídeo, tempo e recuperação imagem-texto em dados autorizados do MIMIC-CXR. O CheXpert poderá complementar a avaliação; o RSNA poderá apoiar classificação \textit{zero-shot}. A redução dos dados é opcional. A margem de comparação e a viabilidade serão confirmadas antes do teste final.
 \end{abstract}
 
 \vspace{0.8em}

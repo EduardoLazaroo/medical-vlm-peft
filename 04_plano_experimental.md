@@ -1,127 +1,190 @@
 # Plano Experimental e Protocolo de Avaliação
 
-Especificação do protocolo experimental, modelo de referência, estratégias de adaptação, hiperparâmetros de treinamento e métricas avaliativas.
+Este é um protocolo de pesquisa, não um relatório de resultados clínicos.
+Existem testes sintéticos do ALTA e das variantes; ainda não foram realizados
+treinamentos ou avaliações com dados médicos autorizados.
 
----
+## 1. Referência: manter o ALTA original
 
-## 1. Arquitetura Experimental e Pontos de Adaptação
+O experimento E2 preserva a arquitetura e a política original do código ALTA:
+ViT-B de 12 blocos e dimensão 768, CXR-BERT com adapters na atenção e no MLP,
+adapters também no encoder visual e componentes auxiliares treináveis conforme
+`mark_only_ALTA_as_trainable`. A política original inclui, por exemplo,
+normalizações e cabeças textuais; portanto, “CXR-BERT inteiramente congelado”
+seria uma descrição incorreta.
 
-O estudo adota como base a arquitetura de duplo codificador (*dual-encoder*) do **ALTA**, composta por:
-1. **Codificador Visual ($f_{\text{vis}}$):** Vision Transformer (ViT Large/Base) pré-treinado com *Masked Record Modeling* (MRM).
-   - Dimensão de embedding visual ($D_{\text{vis}}$): 1024 (ou 768 no ViT-B).
-   - Patches: $14 \times 14 = 196$ patches de $16 \times 16$ pixels por imagem de $224 \times 224$.
-2. **Codificador Textual ($f_{\text{txt}}$):** `BiomedVLP-CXR-BERT-specialized`.
-   - Dimensão de embedding textual ($D_{\text{txt}}$): 768.
-   - Vocabulário clínico especializado em radiologia de tórax.
-3. **Cabeças de Projeção Multimodal:**
-   - Projeção Global de Imagem: $g_{\text{vis}}(x) = \text{LN}(\text{GELU}(W_1 x)) W_2 \in \mathbb{R}^{128}$.
-   - Projeção Global de Texto: $g_{\text{txt}}(y) \in \mathbb{R}^{128}$.
-   - Normalização $L_2$: $\hat{v} = \frac{g_{\text{vis}}(v)}{\|g_{\text{vis}}(v)\|_2}$, $\hat{u} = \frac{g_{\text{txt}}(u)}{\|g_{\text{txt}}(u)\|_2}$.
+O treinamento mantém as quatro perdas retornadas pelo modelo: contraste global,
+contraste local, reconstrução de imagem mascarada e reconstrução de texto
+mascarado. O artigo escreve pesos para essas perdas; o loop disponibilizado
+as soma com peso unitário. A frontal é preparada em 448 × 448 para reconstrução
+e reduzida a 224 × 224 para o encoder; vistas adicionais usam 224 × 224.
 
----
+O código em `alta_repo/` não é alterado. O loop externo em `src/train_alta.py`
+mantém modelo, perdas e política E2, mas corrige tratamento do lote,
+acumulação e verificação de valores não finitos. Ele é limitado a **uma GPU
+CUDA** e não constitui reprodução bit a bit do treinamento distribuído oficial.
 
-## 2. Desenho das Estratégias Comparadas
+## 2. Comparações controladas
 
+| Código | Estratégia | Encoder visual | Encoder textual e auxiliares |
+| :--- | :--- | :--- | :--- |
+| E0 | Inicialização congelada | Topologia ALTA, sem atualização | Sem atualização; projeções visuais ainda podem ser aleatórias |
+| E1 | Ajuste visual completo | Matrizes do backbone treináveis, sem adapters visuais; posição fixa preservada | Política original ALTA |
+| E2 | **ALTA original** | Adapters visuais e componentes selecionados pelo ALTA | Adapters textuais e política original ALTA |
+| E3 | LoRA visual | Backbone congelado, sem adapters visuais; LoRA na QKV conjunta e na saída da atenção | Política original ALTA, inclusive adapters textuais |
+
+E1 e E3 preservam os mesmos pesos compartilhados e as mesmas quatro perdas de
+E2, mudando apenas a estratégia no encoder visual. E3 **não é LoRA puro nos
+dois encoders**: mantém os adapters textuais para controlar essa variável.
+As variantes só removem adapters visuais de saída inicialmente nula; um
+checkpoint com adapters visuais já treinados é recusado para esse início.
+
+Todos devem partir do mesmo checkpoint MRM, dos mesmos arquivos CXR-BERT, dados,
+pré-processamento, seeds e orçamento. O checkpoint ALTA já treinado dos autores,
+se obtido, é uma referência externa separada, não o ponto inicial de apenas E2.
+E0 mede o ponto de partida, mas uma cabeça visual aleatória não equivale a um
+VLM zero-shot pré-alinhado.
+
+O rank **8** é candidato primário de E3; ranks 4 e 16 são análises secundárias.
+Comparar E1, E2 e três ranks em três seeds implica 15 treinamentos, sem contar
+E0, ajuste de hiperparâmetros ou estudos com menos dados. As configurações devem
+ser escolhidas na validação, nunca pelo melhor resultado no teste. Como o
+orçamento de parâmetros difere, interpretar uma **curva custo–desempenho**;
+comparações com orçamentos semelhantes são ablações adicionais, se viáveis.
+
+## 3. Dados e prevenção de vazamento
+
+MIMIC-CXR-JPG fornece imagens e rótulos; os laudos são obtidos separadamente do
+MIMIC-CXR. Ambos exigem credenciamento e acordo de uso. Os dados e checkpoints
+devem permanecer fora do repositório, e não devem ser compartilhados.
+
+O validador requer três CSVs (`train`, `valid`, `test`) com:
+
+```text
+subject_id,study_id,image_path,auxview_image_path,last_image_path,last_auxview_image_path,report
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        ESTRATÉGIAS COMPARADAS                          │
-├──────────────────┬──────────────────┬─────────────────┬────────────────┤
-│ E1: Full FT      │ E2: Adapters     │ E3: LoRA-ViT    │ E3-Sym: LoRA   │
-│ (Baseline Densa) │ (ALTA Padrão)    │ (Baixo Posto V) │ Simétrico (V+T)│
-├──────────────────┼──────────────────┼─────────────────┼────────────────┤
-│ • Todos os pesos │ • Backbone ViT   │ • Backbone ViT  │ • Backbone ViT │
-│   do ViT e BERT    congelado          congelado         congelado      │
-│   são treináveis │ • Adapters em    │ • LoRA em Wq,   │ • CXR-BERT     │
-│ • Projeções e      Attn e MLP         Wv do ViT         congelado      │
-│   cabeças ativas │ • Projeções e    │ • Projeções e   │ • LoRA no ViT  │
-│ • Custo máximo de  cabeças ativas     cabeças ativas    e no CXR-BERT  │
-│   VRAM e FLOPS   │ • ~8% parâmetros │ • ~1-3% params  │ • ~2-4% params │
-└──────────────────┴──────────────────┴─────────────────┴────────────────┘
+
+As imagens devem ter caminhos absolutos; vistas ausentes usam exatamente `-1`.
+Um índice independente, derivado de metadados confiáveis, deve conter:
+
+```text
+image_path,subject_id,study_id,study_datetime
 ```
 
-### 2.1 E1 — Fine-Tuning Convencional (*Full Fine-Tuning*)
-- **Configuração:** Todos os pesos do Vision Transformer e as camadas de projeção são atualizados via retropropagação.
-- **Papel Metodológico:** Estabelece o teto empírico (*upper bound*) de capacidade representacional e o limite superior de consumo de memória GPU e tempo computacional.
+`study_datetime` deve estar em ISO 8601 com data e hora. O validador verifica
+existência dos arquivos referenciados, separação de pacientes, correspondência
+das vistas com paciente e estudo e anterioridade das imagens prévias. Ele não
+prova que os metadados de origem estejam corretos nem verifica quais pacientes
+entraram no pré-treinamento dos pesos MRM/CXR-BERT: essa proveniência precisa
+ser investigada separadamente.
 
-### 2.2 E2 — Módulos Adaptadores (*Bottleneck Adapters* — ALTA Original)
-- **Mecanismo:**
-  - *Attention Adapter:* Inserido serialmente após a atenção auto-atentiva com conexão residual interna:
-    $$\text{Adapter}(h) = \sigma(h W_{\text{down}}) W_{\text{up}} + h$$
-    onde $W_{\text{down}} \in \mathbb{R}^{D \times d}$, $W_{\text{up}} \in \mathbb{R}^{d \times D}$, com taxa de redução $r_{\text{mlp}} = 0.25$ ($d = D / 4$).
-  - *MLP Adapter:* Inserido em paralelo ao MLP do ViT escalonado por fator $\alpha = 0.5$.
-  - Pesos originais do ViT e CXR-BERT são estritamente congelados (`requires_grad = False`).
+```bash
+python -m src.validate_data \
+  --train /dados/train.csv --valid /dados/valid.csv --test /dados/test.csv \
+  --image-index /dados/image_index.csv
+```
 
-### 2.3 E3 — Adaptação de Baixo Posto (*LoRA*)
-- **Mecanismo Matemático:**
-  Para uma camada linear pré-treinada congelada com peso $W_0 \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$, a atualização é parametrizada por:
-  $$W = W_0 + \frac{\alpha_{\text{lora}}}{r} B A$$
-  onde $A \in \mathbb{R}^{r \times d_{\text{in}}}$ inicializada com distribuição gaussiana $\mathcal{N}(0, \sigma^2)$, $B \in \mathbb{R}^{d_{\text{out}} \times r}$ inicializada com zeros (garantindo $\Delta W = 0$ no início do treino), $r \ll \min(d_{\text{in}}, d_{\text{out}})$ é o posto (rank), e $\alpha_{\text{lora}}$ é o fator de escala constante.
-- **Configuração de Injeção Primária (E3-ViT):**
-  - Aplicado nas projeções de consulta ($W_q$) e valor ($W_v$) de cada camada de atenção do Vision Transformer.
-  - Ranks avaliados: $r \in \{4, 8, 16\}$, com $\alpha_{\text{lora}} = 2r$.
-- **Configuração de Injeção Simétrica (E3-Sym):**
-  - Injeção simultânea de LoRA no ViT e nas matrizes de atenção do codificador textual CXR-BERT.
+O CSV de treinamento deve se chamar `train.csv`, como esperado pelo leitor
+original. Um lote físico global de tamanho 1 não fornece negativos
+contrastivos; o loop externo exige pelo menos dois registros por lote. Acumular
+gradientes não equivale a ampliar o conjunto de negativos do lote físico.
 
-### 2.4 E4 — Estudo de Eficiência com Dados Reduzidos (*Data-Efficiency*)
-- O melhor método PEFT identificado em E2 e E3 é comparado com o E1 sob três fatias de treinamento do MIMIC-CXR:
-  - $100\%$ dos pares de treino (~227.000 estudos).
-  - $50\%$ dos pares de treino (amostragem balanceada por paciente).
-  - $25\%$ dos pares de treino.
-  - $10\%$ dos pares de treino.
-- **Objetivo:** Testar $H_3$ (resiliência ao sobreajuste sob dados limitados).
+## 4. Treinamento e avaliação planejados
 
----
+Instalar `requirements-experiment.txt` em ambiente isolado, obter os pesos e
+preparar os dados autorizados. CXR-BERT deve estar em
+`alta_repo/BiomedVLP-CXR-BERT-specialized`; o checkpoint MRM é informado no
+comando. Por padrão, checkpoints são lidos com `weights_only=True`. A opção
+`--trust-checkpoint-pickle` só deve ser usada após verificar a procedência:
+pickle pode executar código ao ser carregado.
 
-## 3. Matriz de Controle Experimental e Hiperparâmetros
+Exemplo de piloto, a adaptar aos caminhos e recursos reais:
 
-Para garantir que a comparação seja cientificamente justa e imparcial, todos os hiperparâmetros não relacionados ao método de adaptação são fixados rigorosamente:
+```bash
+python -m src.train_alta \
+  --train /dados/train.csv --valid /dados/valid.csv --test /dados/test.csv \
+  --image-index /dados/image_index.csv --mrm-checkpoint /pesos/MRM.pth \
+  --output-dir /experimentos/alta-seed42 --strategy alta \
+  --batch-size 2 --accumulation 1 --epochs 1 --warmup-epochs 0 --seed 42
+```
 
-| Hiperparâmetro | Configuração Padronizada | Justificativa |
-| :--- | :--- | :--- |
-| **Otimizador** | AdamW ($\beta_1=0.9, \beta_2=0.95$) | Padrão moderno para Transformers |
-| **Taxa de Aprendizado Base ($lr$)** | $1.5 \times 10^{-4}$ (com aquecimento linear) | Estabilidade comprovada no ALTA |
-| **Warmup Epochs** | 5 épocas | Evita instabilidade inicial |
-| **LR Schedule** | Cosine Annealing com decaimento a $10^{-6}$ | Suavização da convergência |
-| **Weight Decay** | 0.05 (exceto bias e LayerNorm = 0.0) | Prevenção de regularização espúria |
-| **Batch Size Efetivo** | 128 (via *Gradient Accumulation*) | Simula lote grande em GPUs menores |
-| **Precisão** | Mista (PyTorch AMP / FP16 ou BF16) | Otimização padrão de VRAM |
-| **Número de Épocas** | 30 épocas | Suficiente para convergência de alinhamento |
-| **Sementes Aleatórias (Seeds)** | Três repetições: `42`, `123`, `456` | Análise de significância estatística |
-| **Resolução de Imagem** | $224 \times 224$ pixels, bicúbica | Compatível com ViT e pesos MRM |
-| **Tamanho Máximo de Tokens** | 128 tokens | Cobre $>98\%$ dos laudos do MIMIC-CXR |
+Para E1 use `--strategy visual_full`; para E3, `--strategy visual_lora --rank 8`;
+para E0, `--strategy frozen`. Cada execução requer um diretório novo **fora do
+repositório**. O código registra hashes dos insumos e do código, configuração,
+parâmetros treináveis, versões, GPU e métricas por época. O checkpoint final
+contém modelo e otimizador; retomada exata de treinamento ainda não foi
+implementada.
 
----
+Avaliação, primeiro na validação:
 
-## 4. Métricas e Protocolo de Coleta de Eficiência
+```bash
+python -m src.evaluate_alta \
+  --train /dados/train.csv --valid /dados/valid.csv --test /dados/test.csv \
+  --image-index /dados/image_index.csv \
+  --checkpoint /experimentos/alta-seed42/checkpoint-latest.pt \
+  --output-dir /experimentos/alta-seed42-valid --strategy alta --split valid
+```
 
-### 4.1 Métricas de Alinhamento Multimodal (Eficácia)
-Avaliado nos conjuntos padronizados **CheXpert 5x200** e conjunto de teste isolado do **MIMIC-CXR**:
-1. **Recall@K ($K \in \{1, 5, 10\}$):**
-   - **Imagem-para-Texto ($I \to T$):** Dada uma radiografia de consulta, calcula a similaridade por cosseno com todos os relatórios do banco de teste. $R@K$ é 1 se o relatório correto estiver entre os $K$ primeiros mais similares, e 0 caso contrário.
-   - **Texto-para-Imagem ($T \to I$):** Dado um relatório de consulta, recupera as radiografias mais similares no espaço latente.
-2. **Median Rank ($MedR$):**
-   - Mediana da posição do par correto no ranqueamento global (valores menores indicam superioridade).
+O avaliador usa a frontal atual e o laudo, com Recall@1/5/10 e Median Rank nas
+duas direções. IDs de estudo permitem múltiplos positivos; a comparação exata
+por estudo ainda pode tratar laudos clinicamente equivalentes de estudos
+diferentes como negativos. Com `--category-column NOME`, também calcula P@5,
+P@10 e P@100 por categoria, separadamente. Isso só reproduz o benchmark do
+artigo se amostras, categorias e pré-processamento também forem equivalentes.
 
-### 4.2 Métricas de Eficiência Computacional (Custo)
-Coletadas de forma programática durante o ciclo de treinamento:
-1. **Contagem de Parâmetros:**
-   $$P_{\text{trainable}} = \sum_{p \in \Theta_{\text{grad}}} \text{numel}(p), \quad \%_{\text{trainable}} = \frac{P_{\text{trainable}}}{P_{\text{total}}} \times 100$$
-2. **Pico de Memória GPU (VRAM):**
-   Medido com precisão via `torch.cuda.max_memory_allocated(device)` ao término de cada época, monitorando a alocação de gradientes, ativações e estados do otimizador.
-3. **Tempo de Treinamento e Throughput:**
-   - Segundos por época ($s/\text{epoch}$) e amostras processadas por segundo ($img/s$).
-   - Custo total em **GPU-hours** normalizado por arquitetura de GPU.
-4. **Latência de Inferência:**
-   Tempo médio de passagem direta (*forward pass*) para 1.000 amostras com tamanho de lote unitário ($BS=1$), reportado em milissegundos ($ms$).
+Para análise pareada, `--save-private-ranks` grava identificadores e ranks em
+arquivo privado fora do repositório. Esses arquivos continuam sujeitos às
+regras dos dados e não devem ser enviados ao Git. A comparação exige três seeds
+pareadas, mesmas consultas, proveniência e protocolo:
 
----
+```bash
+python -m src.compare_alta \
+  --reference /experimentos/alta-42-test/private-ranks.json \
+              /experimentos/alta-123-test/private-ranks.json \
+              /experimentos/alta-456-test/private-ranks.json \
+  --candidate /experimentos/lora-42-test/private-ranks.json \
+              /experimentos/lora-123-test/private-ranks.json \
+              /experimentos/lora-456-test/private-ranks.json \
+  --margin-pp 3 --k 5 --direction i2t --output /experimentos/comparacao.json
+```
 
-## 5. Prevenção de Falhas Metodológicas e Riscos
+Use o teste apenas após congelar protocolo, rank e margem; o avaliador exige
+`--confirm-final-protocol` junto de `--split test`. As consultas e seus IDs
+não são incluídos no resultado agregado.
 
-1. **Vazamento de Pacientes (*Patient-level Split*):**
-   - A divisão dos dados nunca será feita aleatoriamente por imagem. Todas as radiografias de um mesmo paciente estarão estritamente restritas a um único conjunto (ou treino, ou validação, ou teste).
-2. **Estabilidade Numérica da Temperatura Contrastiva:**
-   - O parâmetro logit scale ($\tau$) é inicializado em $\log(1/0.07)$ e mantido com clipping para evitar que valores exponenciais causem overflow ou subfluxo numérico.
-3. **Reprodutibilidade Exata:**
-   - Registro de checkpoints, configuração de ambiente (`conda`/`pip`), versão do driver CUDA e relatório gerado automaticamente por script ao final de cada execução.
+## 5. Hipóteses, inferência e custos
 
+- **H1:** E3 atualiza menos parâmetros que E1. Memória e tempo são medidos
+  separadamente; redução de parâmetros não garante redução proporcional.
+- **H2 primária:** E3 rank 8 não é inferior a E2 em Recall@5 imagem → texto,
+  por estudo. A margem operacional proposta é **3 pontos percentuais** e
+  precisa ser acordada com o orientador antes do teste. O limite inferior
+  unilateral de 95% da diferença E3 − E2 deve ser maior que −3 p.p.
+- **H3 exploratória:** comparar frações de dados apenas se houver viabilidade.
+
+O bootstrap pareado reamostra pacientes, preservando suas consultas e as
+mesmas seeds em ambos os métodos. A métrica é ponderada por consulta. O
+intervalo estima incerteza de amostragem dos pacientes **condicional aos modelos
+treinados**; três seeds não caracterizam plenamente a variabilidade de treino.
+Relatar também os resultados individuais por seed e as duas direções de
+recuperação. A margem não é um critério clínico validado.
+
+O tempo por época inclui carregamento e processamento dos lotes, mas não
+inclui preparação inicial de dados, hashes, carregamento dos pesos ou gravação
+dos checkpoints. Em uma
+GPU, GPU-hours = segundos de época / 3600. O pico usa memória alocada pelo
+PyTorch CUDA após reiniciar a estatística; não é toda a memória reservada ou
+usada por outros processos. O perfilador auxiliar mede forward/backward sem
+passo de otimizador e não substitui esse ciclo de treinamento.
+
+## 6. Limitações e decisões pendentes
+
+- O acesso a MIMIC, pesos e GPU ainda não foi comprovado; o link dos pesos ALTA
+  retornou 404 sem autenticação na verificação de 30/11/2026.
+- O ambiente externo testado usa `timm==0.6.12` e `transformers==4.32.1`, pois
+  as versões declaradas no repositório original são inconsistentes com seu
+  código. O caminho CUDA e os checkpoints reais ainda precisam de piloto.
+- Dados MIMIC são de uma instituição e laudos em inglês; não há demonstração
+  de desempenho em outras populações ou de uso clínico.
+- A margem de 3 p.p., as divisões, o hardware e a adequação da contribuição
+  devem ser confirmados com o orientador antes de fixar o protocolo final.

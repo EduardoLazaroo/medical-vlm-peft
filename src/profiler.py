@@ -3,11 +3,16 @@ Computational Profiler for PEFT and VLM Training.
 Tracks parameters, memory footprints, theoretical VRAM requirements, and latency.
 """
 
-import os
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional, TypedDict
 import torch
 import torch.nn as nn
+
+
+class LatencyResult(TypedDict):
+    avg_latency_ms: float
+    throughput_samples_per_sec: float
+    peak_vram_mb: Optional[float]
 
 
 class ModelProfiler:
@@ -43,10 +48,10 @@ class ModelProfiler:
         model_size_mb = (total_params * 4) / (1024 * 1024)
         trainable_size_mb = (trainable_params * 4) / (1024 * 1024)
 
-        # AdamW stores 2 states per trainable param (first and second moments) = 8 bytes
-        # Gradients take 4 bytes per trainable param
-        # Total optimizer + grad memory for trainable parameters: 12 bytes / param
-        optimizer_overhead_mb = (trainable_params * 12) / (1024 * 1024)
+        # FP32 estimates only: two AdamW states and one gradient per trainable parameter.
+        optimizer_state_mb = (trainable_params * 8) / (1024 * 1024)
+        gradient_size_mb = (trainable_params * 4) / (1024 * 1024)
+        optimizer_overhead_mb = optimizer_state_mb + gradient_size_mb
 
         return {
             "total_params": total_params,
@@ -55,6 +60,8 @@ class ModelProfiler:
             "trainable_pct": trainable_pct,
             "model_size_mb": model_size_mb,
             "trainable_size_mb": trainable_size_mb,
+            "optimizer_state_mb": optimizer_state_mb,
+            "gradient_size_mb": gradient_size_mb,
             "optimizer_overhead_mb": optimizer_overhead_mb,
             "num_trainable_tensors": len(trainable_layers),
         }
@@ -65,52 +72,76 @@ class ModelProfiler:
         num_warmup: int = 5,
         num_runs: int = 20,
         is_training: bool = False,
-    ) -> Dict[str, float]:
+        loss_fn: Optional[Callable[[Any], torch.Tensor]] = None,
+        batch_size: Optional[int] = None,
+    ) -> LatencyResult:
         """
-        Measures forward (and optionally backward) execution latency.
+        Measure inference or a supplied forward/backward loss, without optimizer steps.
+        For dict/tuple inputs, pass batch_size explicitly. CPU/MPS has no CUDA peak.
         """
-        self.model.train() if is_training else self.model.eval()
+        if num_warmup < 0 or num_runs <= 0:
+            raise ValueError("num_warmup must be non-negative and num_runs must be positive")
+        if is_training and loss_fn is None:
+            raise ValueError("A scalar loss_fn is required to profile training")
+        if is_training and any(param.grad is not None for param in self.model.parameters()):
+            raise ValueError("Clear existing gradients before profiling training")
+        if batch_size is None:
+            if not isinstance(dummy_input, torch.Tensor) or dummy_input.ndim == 0:
+                raise ValueError("Provide batch_size for non-tensor or scalar inputs")
+            batch_size = dummy_input.shape[0]
+        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size <= 0:
+            raise ValueError("batch_size must be a positive integer")
 
-        # Warmup
-        with torch.set_grad_enabled(is_training):
-            for _ in range(num_warmup):
-                if isinstance(dummy_input, dict):
-                    _ = self.model(**dummy_input)
-                elif isinstance(dummy_input, (list, tuple)):
-                    _ = self.model(*dummy_input)
-                else:
-                    _ = self.model(dummy_input)
+        def synchronize():
+            if self.device.type == "cuda":
+                torch.cuda.synchronize(self.device)
+            elif self.device.type == "mps":
+                torch.mps.synchronize()
 
-        if torch.cuda.is_available() and self.device.type == "cuda":
-            torch.cuda.synchronize()
+        def step():
+            if is_training:
+                self.model.zero_grad(set_to_none=True)
+            if isinstance(dummy_input, dict):
+                out = self.model(**dummy_input)
+            elif isinstance(dummy_input, (list, tuple)):
+                out = self.model(*dummy_input)
+            else:
+                out = self.model(dummy_input)
+            if is_training:
+                if loss_fn is None:
+                    raise ValueError("A scalar loss_fn is required to profile training")
+                loss = loss_fn(out)
+                if not isinstance(loss, torch.Tensor) or loss.ndim != 0:
+                    raise ValueError("loss_fn must return a scalar tensor")
+                if not torch.isfinite(loss):
+                    raise ValueError("loss_fn returned a non-finite loss")
+                loss.backward()
 
-        start_time = time.perf_counter()
-        with torch.set_grad_enabled(is_training):
-            for _ in range(num_runs):
-                if isinstance(dummy_input, dict):
-                    out = self.model(**dummy_input)
-                elif isinstance(dummy_input, (list, tuple)):
-                    out = self.model(*dummy_input)
-                else:
-                    out = self.model(dummy_input)
-
-                if is_training and isinstance(out, torch.Tensor):
-                    loss = out.sum()
-                    loss.backward()
-
-        if torch.cuda.is_available() and self.device.type == "cuda":
-            torch.cuda.synchronize()
-
-        elapsed = time.perf_counter() - start_time
-        avg_latency_ms = (elapsed / num_runs) * 1000.0
-
-        peak_vram_mb = 0.0
-        if torch.cuda.is_available() and self.device.type == "cuda":
-            peak_vram_mb = torch.cuda.max_memory_allocated(self.device) / (1024 * 1024)
-
-        return {
-            "avg_latency_ms": avg_latency_ms,
-            "throughput_samples_per_sec": (1000.0 / avg_latency_ms) if avg_latency_ms > 0 else 0.0,
-            "peak_vram_mb": peak_vram_mb,
-        }
+        training_states = [(module, module.training) for module in self.model.modules()]
+        try:
+            self.model.train(is_training)
+            with torch.set_grad_enabled(is_training):
+                for _ in range(num_warmup):
+                    step()
+                synchronize()
+                if self.device.type == "cuda":
+                    torch.cuda.reset_peak_memory_stats(self.device)
+                start_time = time.perf_counter()
+                for _ in range(num_runs):
+                    step()
+                synchronize()
+            avg_latency_ms = (time.perf_counter() - start_time) / num_runs * 1000.0
+            peak_vram_mb = None
+            if self.device.type == "cuda":
+                peak_vram_mb = torch.cuda.max_memory_allocated(self.device) / (1024 * 1024)
+            return {
+                "avg_latency_ms": avg_latency_ms,
+                "throughput_samples_per_sec": batch_size * 1000.0 / avg_latency_ms,
+                "peak_vram_mb": peak_vram_mb,
+            }
+        finally:
+            if is_training:
+                self.model.zero_grad(set_to_none=True)
+            for module, training in training_states:
+                module.training = training
 

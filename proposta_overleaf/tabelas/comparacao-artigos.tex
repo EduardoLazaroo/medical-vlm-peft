@@ -14,9 +14,13 @@
 \addlinespace
 \textbf{MedCLIP} (2022)~\cite{wang2022medclip} & ResNet-50 / Swin-T & BioMedBERT & Desacoplamento Semântico & MIMIC-CXR / CheXpert & Dependência de ontologias e perda da linguagem clínica livre. \\
 \addlinespace
-\textbf{PEFT Med} (2024)~\cite{pmlr2024peftmedical} & ResNet / ViT & N/A (Unimodal) & 17 técnicas PEFT & 6 bases médicas & Estudo estritamente unimodal (classificação/segmentação); não aborda VLMs. \\
+\textbf{PEFT Med} (2024)~\cite{pmlr2024peftmedical} & CNN / ViT & Texto para geração & 17 técnicas PEFT & 6 bases médicas & Classificação e geração texto-imagem; não avalia recuperação radiografia-laudo. \\
 \addlinespace
-\textbf{ALTA} (2025)~\cite{liu2025alta} & ViT-L (MRM) & CXR-BERT & Adapters (ViT) + Congelamento & MIMIC-CXR / CheXpert & Restrito a Adapters específicos; não investigou LoRA; overhead de inferência. \\
+\textbf{Lian et al.} (2024)~\cite{lian2024peft} & MRM / MAE & --- & LoRA vs. ajuste completo & NIH / CheXpert / RSNA & Classificação visual, sem recuperação imagem-laudo. \\
+\addlinespace
+\textbf{ACE-LoRA} (2026)~\cite{aydin2026acelora} & BiomedCLIP & BiomedCLIP & LoRA e grafo contextual & MIMIC-CXR / bases externas & Arquitetura e tarefas distintas do ALTA. \\
+\addlinespace
+\textbf{ALTA} (2025)~\cite{lian2025alta} & ViT-B (MRM) & CXR-BERT & Adapters visuais e textuais & MIMIC-CXR / CheXpert & Não compara LoRA na arquitetura. \\
 \addlinespace
 \textbf{Nossa Proposta} (2026) & ViT (MRM / ALTA) & CXR-BERT & Comparação: Adapters vs. LoRA vs. Full FT & MIMIC-CXR / CheXpert / RSNA & Delimitado a radiografias de tórax e tarefa de recuperação multimodal. \\
 \bottomrule

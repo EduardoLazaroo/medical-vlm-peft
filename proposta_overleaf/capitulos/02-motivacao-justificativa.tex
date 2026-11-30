@@ -10,22 +10,22 @@ Adicionalmente, o ajuste fino convencional de redes profundas sobre bases médic
 Embora a literatura recente de PEFT comprove ganhos de eficiência paramétrica em diversas tarefas de aprendizado de máquina, três pontos justificam a investigação sistemática no contexto de modelos de visão e linguagem para radiografia:
 
 \begin{enumerate}
-    \item \textbf{Exploração restrita de técnicas no ALTA:} A metodologia do ALTA~\cite{liu2025alta} empregou exclusivamente adaptadores residuais baseados em gargalo (\textit{bottleneck}) no codificador visual. Abordagens baseadas em decomposição de baixo posto (LoRA)~\cite{hu2022lora}, que não inserem camadas seriais adicionais e viabilizam fusão exata de pesos na inferência, não foram avaliadas nessa estrutura.
+    \item \textbf{Exploração de técnicas no ALTA:} O ALTA~\cite{lian2025alta} utiliza adaptadores nos encoders visual e textual. A substituição controlada dos adaptadores visuais por LoRA~\cite{hu2022lora}, mantendo a política textual, não foi avaliada no artigo.
     \item \textbf{Diferença entre parâmetros treináveis e memória de execução:} A contagem percentual de parâmetros reduzidos nem sempre reflete proporcionalmente a diminuição no consumo de memória de vídeo (\textit{VRAM}) e o tempo de época durante o treinamento, uma vez que as ativações intermediárias mantidas para o cálculo de gradientes continuam ocupando memória. Essa divergência demanda uma mensuração experimental direta dessas variáveis no domínio multimodal.
-    \item \textbf{Comportamento sob escassez de dados pareados:} Em muitos cenários clínicos, a quantidade de exames acompanhados de relatórios completos é limitada. A investigação experimental busca quantificar a resposta de cada estratégia de adaptação frente a reduções progressivas no volume de dados de treinamento.
+    \item \textbf{Comportamento sob escassez de dados pareados:} Em muitos cenários clínicos, a quantidade de exames acompanhados de relatórios completos é limitada. Se houver viabilidade, será investigada a resposta das estratégias a reduções no volume de dados de treinamento.
 \end{enumerate}
 
 \subsection{Pergunta de Pesquisa e Hipóteses}
 Com base no contexto apresentado, a pesquisa é orientada pela seguinte pergunta:
 
 \begin{quote}
-\textit{Em que medida estratégias de adaptação eficiente baseadas em baixo posto (LoRA) e módulos adaptadores (Adapters) reduzem o custo computacional de treinamento de modelos de visão e linguagem para radiografia de tórax, mantendo níveis de alinhamento imagem-relatório comparáveis ao ajuste fino completo?}
+\textit{Em que medida LoRA visual reduz o custo de adaptação em relação aos adaptadores visuais do ALTA, mantendo níveis comparáveis de recuperação imagem-laudo sob a mesma política textual?}
 \end{quote}
 
 A partir dessa questão, a pesquisa estabelece três hipóteses de trabalho:
 
 \begin{itemize}
-    \item \textbf{Hipótese 1 ($H_1$):} Métodos PEFT (Adapters e LoRA) reduzem a quantidade de parâmetros atualizados em mais de 80\% e o pico de memória de vídeo de treinamento em pelo menos 25\% em relação ao \textit{Full Fine-Tuning}, sob os mesmos hiperparâmetros de otimização.
-    \item \textbf{Hipótese 2 ($H_2$):} A adaptação por LoRA atinge índices de recuperação imagem-texto ($\text{Recall}@K$ e \textit{Median Rank}) comparáveis aos obtidos por adaptadores e ajuste convencional, com diferença de desempenho não superior a 3\%, preservando a latência de inferência original do modelo base.
-    \item \textbf{Hipótese 3 ($H_3$):} Em cenários com redução de dados pareados de treino (e.g., 25\% e 50\% da base), técnicas de PEFT apresentam menor degradação de alinhamento em relação ao ajuste convencional devido à restrição do espaço de parâmetros atualizados.
+    \item \textbf{Hipótese 1 ($H_1$):} LoRA visual reduz a quantidade de parâmetros atualizados em relação ao ajuste visual. Tempo e pico de memória serão medidos separadamente.
+    \item \textbf{Hipótese 2 ($H_2$):} LoRA visual com rank 8 não é inferior ao ALTA original em $\text{Recall}@5$ imagem-texto por estudo, sob margem preliminar de 3 pontos percentuais, sujeita à aprovação antes do teste.
+    \item \textbf{Questão complementar ($H_3$):} Como o desempenho relativo varia com a quantidade de pares disponíveis? Esse eixo é exploratório e depende de viabilidade.
 \end{itemize}

@@ -3,14 +3,21 @@
 
 Esta seção apresenta a fundamentação teórica necessária para o desenvolvimento da pesquisa: a representação visual por meio de Vision Transformers, a codificação de linguagem clínica, os objetivos de alinhamento contrastivo multimodal e a formulação dos métodos de adaptação eficiente de parâmetros (PEFT).
 
-\subsection{Vision Transformers e Aprendizado Mascarado (MIM / MRM)}
+\subsection{Vision Transformers e Aprendizado Mascarado}
 Os Vision Transformers (ViT) processam imagens dividindo uma entrada bidimensional $I \in \mathbb{R}^{H \times W \times C}$ em uma sequência de $N$ patches planos $x_p \in \mathbb{R}^{N \times (P^2 C)}$, onde $(P, P)$ é a resolução espacial de cada patch e $N = \frac{HW}{P^2}$. Os patches são projetados linearmente em um espaço de dimensão latente $D$ e somados a embeddings posicionais $E_{\mathrm{pos}} \in \mathbb{R}^{(N+1) \times D}$, incorporando um token de classificação prepêndice $[\mathrm{CLS}]$:
 
 \begin{equation}
 z_0 = [x_{\mathrm{class}}; x_p^1 E; x_p^2 E; \dots; x_p^N E] + E_{\mathrm{pos}}.
 \end{equation}
 
-Em radiografias de tórax, a representação visual pré-treinada por \textit{Masked Record Modeling} (MRM)~\cite{zhou2023mrm} supera pré-treinos exclusivamente supervisionados no ImageNet. O MRM mascara uma alta proporção de patches (e.g., 75\%) e força o codificador e um decodificador raso a reconstruir os pixels originais ausentes, induzindo o aprendizado de representações com alta sensibilidade a sutilezas morfológicas e anatômicas.
+O \textit{Masked Record Modeling} (MRM)~\cite{zhou2023mrm} combina reconstrução de imagem e texto mascarados para aprender representações radiológicas. O ALTA utiliza o encoder visual MRM, incorpora informação temporal e de múltiplas vistas e preserva objetivos de reconstrução durante o alinhamento.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{figuras/overview.jpg}
+\caption{Visão geral do ALTA e da integração de adaptadores. Fonte: Lian et al.~\cite{lian2025alta}.}
+\label{fig:alta}
+\end{figure}
 
 \subsection{Codificação Textual Clínica (CXR-BERT)}
 A linguagem de laudos radiológicos possui vocabulário especializado com alta densidade de negações e sentenças compostas. O \textit{BiomedVLP CXR-BERT}~\cite{boecking2022cxrbert} é uma variante especializada do BERT pré-treinada sobre extensos corpora de radiologia (MIMIC-CXR), utilizando tokenização adaptada para jargão médico. Para uma sequência de tokens $T = [t_1, t_2, \dots, t_L]$, o codificador produz representações contextuais $H_{\mathrm{txt}} \in \mathbb{R}^{L \times D_{\mathrm{txt}}}$ e um vetor global $h_{\mathrm{[CLS]}} \in \mathbb{R}^{D_{\mathrm{txt}}}$.
@@ -28,18 +35,21 @@ O alinhamento global emprega a função de perda simétrica InfoNCE (CLIP loss):
 \begin{equation}
 \mathcal{L}_{T \to I} = -\frac{1}{B} \sum_{i=1}^B \log \frac{\exp(\langle u_i, v_i \rangle / \tau)}{\sum_{j=1}^B \exp(\langle u_i, v_j \rangle / \tau)},
 \end{equation}
-onde $\tau$ denota o parâmetro de temperatura escalar (\textit{logit scale}) e $B$ o tamanho do minilote. O alinhamento local complementa essa formulação por meio de similaridades cruzadas entre patches visuais e palavras-chave clínicas (conforme GLoRIA~\cite{huang2021gloria} e ALTA~\cite{liu2025alta}).
+onde $\tau$ é a temperatura e $B$ o tamanho do minilote. No código ALTA, o parâmetro aprendido é $s=\log(1/\tau)$ e $\exp(s)$ multiplica a similaridade. O alinhamento local complementa essa formulação por meio de similaridades entre patches visuais e tokens clínicos~\cite{huang2021gloria,lian2025alta}.
+
+O ALTA combina quatro perdas: contraste global, contraste local, reconstrução de imagem mascarada (MIM) e reconstrução de texto mascarado (MLM). O artigo apresenta pesos para os componentes; o loop disponibilizado soma os quatro com peso unitário. A frontal é usada em $448 \times 448$ como alvo de reconstrução e redimensionada para $224 \times 224$ no encoder.
 
 \subsection{Formulação Matemática dos Métodos PEFT}
 
 \subsubsection{Módulos Adaptadores (Bottleneck Adapters)}
 Propostos por Houlsby et al.~\cite{houlsby2019adapter}, os adaptadores operam como pequenos blocos gargalo compostos por duas transformações lineares intercaladas por uma não-linearidade:
 \begin{equation}
-\text{Adapter}(h) = \sigma(h W_{\text{down}}) W_{\text{up}} + h,
+\delta(h) = \sigma(h W_{\text{down}}) W_{\text{up}}, \qquad
+\text{Adapter}_{\text{attn}}(h)=h+\delta(h),
 \end{equation}
-onde $W_{\text{down}} \in \mathbb{R}^{D \times d_m}$, $W_{\text{up}} \in \mathbb{R}^{d_m \times D}$, com dimensão interna $d_m \ll D$. No ALTA, os adaptadores são inseridos em posições estratégicas do bloco Transformer: um adaptador sequencial após a atenção multi-cabeça e um adaptador paralelo ao módulo MLP escalonado por um fator $\alpha$:
+onde $W_{\text{down}} \in \mathbb{R}^{D \times d_m}$, $W_{\text{up}} \in \mathbb{R}^{d_m \times D}$, com dimensão interna $d_m \ll D$. O adapter paralelo ao MLP usa apenas o ramo $\delta$, sem atalho próprio. O ALTA incorpora adaptadores nos blocos visuais e textuais:
 \begin{equation}
-h_{\text{out}} = h + \text{MLP}(\text{LN}(h)) + \alpha \cdot \text{Adapter}_{\text{mlp}}(\text{LN}(h)).
+h_{\text{out}} = h + \text{MLP}(\text{LN}(h)) + \alpha \cdot \delta_{\text{mlp}}(\text{LN}(h)).
 \end{equation}
 
 \subsubsection{Adaptação de Baixo Posto (LoRA)}
@@ -47,13 +57,13 @@ A técnica LoRA~\cite{hu2022lora} baseia-se na premissa empírica de que as matr
 \begin{equation}
 W = W_0 + \Delta W = W_0 + \frac{\alpha_{\text{lora}}}{r} B A,
 \end{equation}
-onde $A \in \mathbb{R}^{r \times d_{\text{in}}}$ é inicializada com distribuição gaussiana $\mathcal{N}(0, \sigma^2)$ e $B \in \mathbb{R}^{d_{\text{out}} \times r}$ é estritamente inicializada com zeros, garantindo $\Delta W = 0$ no início do treinamento. A saída para um vetor de ativação $x$ é dada por:
+onde $A \in \mathbb{R}^{r \times d_{\text{in}}}$ é inicializada com distribuição Kaiming uniforme na implementação deste projeto e $B \in \mathbb{R}^{d_{\text{out}} \times r}$ é inicializada com zeros, garantindo $\Delta W = 0$ no início do treinamento. A saída para um vetor de ativação $x$ é dada por:
 \begin{equation}
 h = W_0 x + \frac{\alpha_{\text{lora}}}{r} B A x.
 \end{equation}
 
 \subsubsection{Diferença Estrutural e Comportamento de Memória}
-As características analíticas e computacionais das técnicas avaliadas diferem quanto ao congelamento dos pesos, proporção de parâmetros treináveis e latência de inferência, conforme sintetizado na Tabela~\ref{tab:peft_comparison}. Adicionalmente, a formulação do LoRA viabiliza a fusão exata dos pesos ($W = W_0 + \frac{\alpha_{\text{lora}}}{r} B A$) após o término do treinamento, eliminando o sobrecusto de latência na etapa de inferência clínica.
+As técnicas diferem quanto ao congelamento dos pesos e à topologia do modelo, conforme sintetizado na Tabela~\ref{tab:peft_comparison}. A atualização LoRA pode ser fundida aos pesos após o treinamento, eliminando sua operação separada na inferência. A latência efetiva e a memória de execução dependem da implementação e do hardware e não foram medidas neste projeto.
 
 \begin{table}[htbp]
 \centering
@@ -63,12 +73,12 @@ As características analíticas e computacionais das técnicas avaliadas diferem
 \renewcommand{\arraystretch}{1.25}
 \begin{tabularx}{\textwidth}{lXXX}
 \toprule
-\textbf{Característica} & \textbf{Full Fine-Tuning} & \textbf{Adapters (ALTA)} & \textbf{LoRA} \\
+\textbf{Característica} & \textbf{Ajuste visual} & \textbf{ALTA original} & \textbf{LoRA visual} \\
 \midrule
-\textbf{Pesos Base} & Modificados & Congelados & Congelados \\
-\textbf{Parâmetros Treináveis} & 100\% & $\sim$ 5--8\% & $\sim$ 1--3\% \\
-\textbf{Latência de Inferência} & Baseline (1.0x) & Incrementada (+5--15\%) & Idêntica ao baseline (Fusão exata) \\
-\textbf{Alocação de VRAM} & Máxima & Moderada & Mínima \\
+\textbf{Pesos Visuais} & Ajustados & Densos congelados & Densos congelados \\
+\textbf{Parâmetros Treináveis} & Pesos visuais e política textual comum & Adapters visuais e textuais & LoRA visual e adapters textuais \\
+\textbf{Latência de Inferência} & A medir & Operações adicionais; a medir & Fusão possível; a medir \\
+\textbf{Pico de VRAM no Treino} & A medir & A medir & A medir \\
 \textbf{Topologia de Grafo} & Inalterada & Camadas adicionais & Derivação linear paralela \\
 \bottomrule
 \end{tabularx}
