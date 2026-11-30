@@ -127,6 +127,7 @@ def main():
         "--strategy", choices=("frozen", "alta", "visual_full", "visual_lora"), required=True
     )
     parser.add_argument("--rank", type=int, default=8)
+    parser.add_argument("--lora-scope", choices=("attn", "attn_mlp"), default="attn")
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
@@ -150,6 +151,8 @@ def main():
         parser.error("batch-size must be positive and workers non-negative")
     if args.strategy == "visual_lora" and args.rank <= 0:
         parser.error("visual_lora requires a positive rank")
+    if args.strategy != "visual_lora" and args.lora_scope != "attn":
+        parser.error("--lora-scope is only valid for visual_lora")
     project = Path(__file__).resolve().parents[1]
     alta_dir = project / "alta_repo"
     if not (alta_dir / "BiomedVLP-CXR-BERT-specialized").is_dir():
@@ -175,6 +178,12 @@ def main():
         raise ValueError("Checkpoint strategy does not match the requested strategy")
     if args.strategy == "visual_lora" and "rank" in checkpoint and checkpoint["rank"] != args.rank:
         raise ValueError("Checkpoint LoRA rank does not match the requested rank")
+    if (
+        args.strategy == "visual_lora"
+        and "lora_scope" in checkpoint
+        and checkpoint["lora_scope"] != args.lora_scope
+    ):
+        raise ValueError("Checkpoint LoRA scope does not match the requested lora_scope")
     provenance = checkpoint.get("provenance")
     protocol = checkpoint.get("protocol")
     if provenance is not None:
@@ -209,7 +218,10 @@ def main():
     torch.cuda.set_device(device)
     model = alta(norm_pix_loss=True)
     configure_alta_strategy(
-        model, args.strategy, lora_rank=args.rank if args.strategy == "visual_lora" else 0
+        model,
+        args.strategy,
+        lora_rank=args.rank if args.strategy == "visual_lora" else 0,
+        lora_scope=args.lora_scope if args.strategy == "visual_lora" else "attn",
     )
     model.load_state_dict(weights, strict=True)
     model.to(device)
@@ -222,7 +234,10 @@ def main():
     metrics, private_ranks = evaluate_model(model, loader, tokenizer, device)
     output.mkdir(parents=True, exist_ok=False)
     report = {
-        "split": args.split, "strategy": args.strategy, "queries": len(private_ranks),
+        "split": args.split,
+        "strategy": args.strategy,
+        "lora_scope": args.lora_scope if args.strategy == "visual_lora" else None,
+        "queries": len(private_ranks),
         "metrics": metrics,
         "protocol": "exact-study recall; current frontal image; optional separate category P@K",
         "category_column": args.category_column or None,
@@ -236,6 +251,7 @@ def main():
             json.dump(
                 {"seed": checkpoint.get("seed"), "strategy": args.strategy,
                  "rank": args.rank if args.strategy == "visual_lora" else 0,
+                 "lora_scope": args.lora_scope if args.strategy == "visual_lora" else "attn",
                  "split": args.split, "provenance": provenance,
                  "evaluation_code_sha256": files_sha256(project, EVALUATION_FILES),
                  "training_protocol": protocol, "queries": private_ranks},

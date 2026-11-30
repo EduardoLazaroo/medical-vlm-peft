@@ -9,7 +9,7 @@ Este documento consolida a revisão bibliográfica estruturada para a proposta d
 ### Grupo A — Modelos de Visão e Linguagem Médicos e Estratégias de Alinhamento
 Os modelos fundacionais multimodais no domínio biomédico evoluíram a partir da formulação contrastiva do CLIP (Radford et al., 2021). A tabela abaixo sintetiza a linha evolutiva principal:
 
-1. **ConVIRT (Zhang et al., 2020 / MLHC / arXiv):**
+1. **ConVIRT (Zhang et al., 2022 / MLHC):**
    - *Ideia:* Primeiro trabalho a demonstrar aprendizado de representações visuais médicas via pares radiografia-laudo sem supervisão explícita por classes, utilizando perda contrastiva bidirecional InfoNCE.
    - *Limitação:* Utiliza ResNet-50 convencional e requer pares completos; não modela dependências locais finas nem exames prévios.
 2. **GLoRIA (Huang et al., 2021 / ICCV):**
@@ -77,7 +77,7 @@ A literatura médica recente enfatiza que métricas de desempenho isoladas (ex: 
 
 | Artigo / Ano | Venue | Arquitetura Visual | Arquitetura Textual | Estratégia de Treinamento / PEFT | Base de Dados | Métricas Principais | Limitações Principais |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ConVIRT** (2020) | MLHC | ResNet-50 | ClinicalBERT | Full Fine-Tuning | MIMIC-CXR / CheXpert | Zero-shot AUC, Retrieval R@K | Arquitetura CNN rígida; alto custo de treino completo; sem alinhamento local. |
+| **ConVIRT** (2022) | MLHC | ResNet-50 | ClinicalBERT | Ajuste completo | MIMIC-CXR / CheXpert | Zero-shot AUC, Retrieval R@K | Arquitetura CNN rígida; alto custo de treino completo; sem alinhamento local. |
 | **GLoRIA** (2021) | ICCV | ResNet-50 / ViT | BioClinicalBERT | Full Fine-Tuning | MIMIC-CXR / CheXpert 5x200 | Retrieval R@K, Zero-shot AUC | Atenção cruzada local computacionalmente cara; todos os parâmetros treinados. |
 | **MedCLIP** (2022) | EMNLP | ResNet-50 / Swin-T | BioMedBERT | Treinamento Contrastivo Desacoplado | MIMIC-CXR / CheXpert | Zero-shot F1, Linear Probe | Depende de supervisão por rótulos/ontologias externas; perda da riqueza de texto livre. |
 | **BioMedCLIP** (2023) | arXiv | ViT-B/16 | PubMedBERT | Pré-treino contrastivo em escala | PMC-15M (PubMed) | Zero-shot multiclasse, VQA | Escala inacessível; não adaptado para histórico multi-vista ou radiologia longitudinal. |
@@ -85,7 +85,7 @@ A literatura médica recente enfatiza que métricas de desempenho isoladas (ex: 
 | **Lian et al.** (2024) | Relatório técnico | MRM / MAE | Não aplicável | LoRA vs. ajuste completo | NIH, CheXpert, RSNA | AUROC em classificação | Não avalia recuperação imagem-laudo. |
 | **ACE-LoRA** (2026) | Pré-publicação | BiomedCLIP | BiomedCLIP | LoRA + grafo contextual | MIMIC-CXR e bases externas | Classificação, segmentação e detecção | Arquitetura e tarefas diferentes da comparação proposta. |
 | **ALTA** (2025) | IEEE TMI | ViT-B (MRM backbone) | BiomedVLP CXR-BERT | **Adapters visuais e textuais** + congelamento parcial | MIMIC-CXR, RSNA, CheXpert | Retrieval P@K por categoria, Zero-shot | Avalia adapters específicos; não compara LoRA. Suporta vistas ausentes. |
-| **Nossa Proposta** (2026) | *Proposta* | ViT (MRM / ALTA base) | CXR-BERT | **Estudo Comparativo Controlado: Adapters vs. LoRA vs. Full FT** | MIMIC-CXR, CheXpert 5x200, RSNA | Recall@K, MedR, VRAM, GPU-hours, Data-efficiency | Delimitado a radiografias de tórax e tarefa de recuperação multimodal. |
+| **Nossa Proposta** (2026) | *Proposta* | ViT-B (MRM / ALTA base) | CXR-BERT | **Ajuste visual vs. Adapters vs. LoRA (`attn` e `attn+mlp`)** | MIMIC-CXR (principal); CheXpert / RSNA (complementares) | Recall@K, MedR, VRAM, GPU-hours, ablação MLP/rank | Delimitado a radiografias de tórax e tarefa de recuperação multimodal. |
 
 ---
 

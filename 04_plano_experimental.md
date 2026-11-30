@@ -31,7 +31,8 @@ CUDA** e não constitui reprodução bit a bit do treinamento distribuído ofici
 | E0 | Inicialização congelada | Topologia ALTA, sem atualização | Sem atualização; projeções visuais ainda podem ser aleatórias |
 | E1 | Ajuste visual completo | Matrizes do backbone treináveis, sem adapters visuais; posição fixa preservada | Política original ALTA |
 | E2 | **ALTA original** | Adapters visuais e componentes selecionados pelo ALTA | Adapters textuais e política original ALTA |
-| E3 | LoRA visual | Backbone congelado, sem adapters visuais; LoRA na QKV conjunta e na saída da atenção | Política original ALTA, inclusive adapters textuais |
+| E3 | LoRA visual (`attn`) | Backbone congelado, sem adapters visuais; LoRA na QKV conjunta e na saída da atenção | Política original ALTA, inclusive adapters textuais |
+| E3-MLP | Ablação LoRA (`attn+mlp`) | Backbone congelado, sem adapters visuais; LoRA em `qkv`, `proj`, `fc1` e `fc2` ($r=8$) | Política original ALTA, inclusive adapters textuais |
 
 E1 e E3 preservam os mesmos pesos compartilhados e as mesmas quatro perdas de
 E2, mudando apenas a estratégia no encoder visual. E3 **não é LoRA puro nos
@@ -108,12 +109,17 @@ python -m src.train_alta \
   --batch-size 2 --accumulation 1 --epochs 1 --warmup-epochs 0 --seed 42
 ```
 
-Para E1 use `--strategy visual_full`; para E3, `--strategy visual_lora --rank 8`;
-para E0, `--strategy frozen`. Cada execução requer um diretório novo **fora do
-repositório**. O código registra hashes dos insumos e do código, configuração,
-parâmetros treináveis, versões, GPU e métricas por época. O checkpoint final
-contém modelo e otimizador; retomada exata de treinamento ainda não foi
-implementada.
+Para E1 use `--strategy visual_full`; para E3, `--strategy visual_lora --rank 8`
+(com `--lora-scope attn_mlp` para a ablação E3-MLP); para E0, `--strategy frozen`.
+Quando `--lr` é omitido, `train_alta.py` escala `--blr` (padrão `1.5e-4`, como no
+ALTA original) por `(batch_size * accumulation) / 256`; para calibrar taxa de
+aprendizado específica por estratégia na validação, informe `--lr` explicitamente
+e passe `--allow-strategy-lr` ao `compare_alta.py`. Cada execução requer um
+diretório novo **fora do repositório**. O código registra hashes dos insumos e do
+código, configuração, parâmetros treináveis, versões, GPU e métricas por época.
+O checkpoint salva modelo, otimizador e escalador AMP (`GradScaler` persistente
+entre épocas), com suporte a retomada (`--resume`) e salvamento periódico
+(`--save-every`) para seleção da melhor época na validação.
 
 Avaliação, primeiro na validação:
 

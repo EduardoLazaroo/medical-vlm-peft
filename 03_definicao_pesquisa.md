@@ -20,13 +20,13 @@ Embora métodos de *Parameter-Efficient Fine-Tuning* (PEFT), como módulos adapt
 
 ## 2. Pergunta Científica Central
 
-> **"É possível reduzir o custo computacional e o volume de parâmetros ajustados na adaptação de modelos multimodais de visão e linguagem para radiografia de tórax, por meio de estratégias de parametrização eficiente de baixo posto (LoRA) e módulos adaptadores (Adapters), preservando a qualidade do alinhamento semântico entre imagens e relatórios clínicos em níveis competitivos com o ajuste convencional completo?"**
+> **"Em que medida a substituição controlada dos adaptadores visuais do ALTA por LoRA altera o custo computacional de adaptação e preserva a qualidade da recuperação cruzada imagem-laudo em radiografias de tórax, sob a mesma política textual e mesma inicialização pré-treinada?"**
 
 ---
 
 ## 3. Delimitações e Escopo
 
-Para garantir a viabilidade, controlabilidade e rigor científico do projeto, definem-se estritamente as fronteiras da pesquisa:
+Para garantir a viabilidade, controlabilidade e rigor científico do projeto, as fronteiras da pesquisa foram estritamente delimitadas:
 
 ### 3.1 O que ESTÁ no escopo
 1. **Domínio Radiológico Estrito:** Radiografias de tórax pareadas com relatórios clínicos textuais correspondentes.
@@ -34,10 +34,11 @@ Para garantir a viabilidade, controlabilidade e rigor científico do projeto, de
 3. **Arquitetura Base:** Modelo de dois codificadores (*dual-encoder*) baseado no ALTA (Vision Transformer pré-treinado com MRM + CXR-BERT).
 4. **Estratégias de Adaptação Comparadas:**
    - *E0:* Inicialização compartilhada sem atualização; as projeções visuais ainda não alinhadas podem ser aleatórias.
-   - *E1:* Ajuste das matrizes do backbone visual sem adapters visuais; embeddings posicionais fixos permanecem fixos.
-   - *E2:* ALTA original, incluindo adapters visuais e textuais e a política original de parâmetros treináveis.
-   - *E3:* LoRA nas projeções QKV e de saída da atenção visual, sem adapters visuais; adapters textuais e demais componentes compartilhados seguem a mesma política de E2.
-5. **Critérios de Eficiência Planejados:** Parâmetros treináveis, pico de memória GPU, tempo por época e GPU-hours.
+   - *E1:* Ajuste visual denso das matrizes do backbone visual sem adapters visuais; embeddings posicionais fixos permanecem fixos; política textual igual à de E2.
+   - *E2:* ALTA original, incluindo adapters visuais (`attn` e `mlp`) e textuais e a política original de parâmetros treináveis.
+   - *E3:* LoRA nas projeções QKV e de saída da atenção visual (`attn`), sem adapters visuais; adapters textuais e demais componentes compartilhados seguem a mesma política de E2.
+   - *E3-MLP (ablação):* LoRA aplicado à atenção e às camadas lineares do bloco MLP visual (`attn_mlp`, $r=8$), isolando o efeito da família PEFT frente à localização.
+5. **Critérios de Eficiência Planejados:** Parâmetros treináveis, pico de memória GPU, tempo por época, amostras por segundo e GPU-hours.
 
 ### 3.2 O que NÃO ESTÁ no escopo
 1. **Desenvolvimento de novos modelos fundacionais do zero:** Os pesos de partida serão herdados de modelos pré-treinados consolidados (MRM e CXR-BERT).

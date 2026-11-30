@@ -1,22 +1,24 @@
 \begin{table}[htbp]
 \centering
-\caption{Matriz de Alinhamento: Metas da Pesquisa versus Evidências e Métodos de Verificação.}
+\caption{Matriz de alinhamento entre metas da pesquisa, evidências e métodos de verificação.}
 \label{tab:matriz_alinhamento}
 \small
 \renewcommand{\arraystretch}{1.25}
-\begin{tabularx}{\textwidth}{p{4.2cm}p{4.8cm}X}
+\begin{tabularx}{\textwidth}{p{4.0cm}p{4.6cm}X}
 \toprule
 \textbf{Meta de investigação} & \textbf{Evidência necessária} & \textbf{Método de comprovação} \\
 \midrule
-Redução de parâmetros treináveis & Contagem de parâmetros ajustáveis & Tabulação quantitativa exata de pesos e proporção \% treinável \\
+Eficiência paramétrica & Contagem exata de parâmetros ajustáveis & Tabulação de pesos treináveis e proporção \% por estratégia e escopo \\
 \addlinespace
-Redução do custo computacional & Perfilamento de VRAM e tempo & Medição do pico de memória, duração e GPU-hours \\
+Custo computacional real em GPU & Perfilamento no ciclo de treinamento & Medição de pico de VRAM CUDA, tempo por época, vazão e GPU-horas \\
 \addlinespace
-Preservação da qualidade de alinhamento & Diferença E3--E2 e incerteza por paciente & Recall@5 primário; margem preliminar de 3 p.p. e bootstrap pareado \\
+Preservação do alinhamento multimodal & Diferença E3--E2 e incerteza por paciente & $\text{Recall}@5$ primário ($I \to T$); margem preliminar de 3 p.p. e \textit{bootstrap} pareado \\
 \addlinespace
-Sensibilidade à escassez de dados (opcional) & Comparação do alinhamento entre frações de dados & Teste em subamostras dos pares de treinamento \\
+Isolamento de posto e localização (ablação) & Comparação entre $r \in \{4, 8, 16\}$ e \texttt{attn} vs. \texttt{attn+mlp} & Avaliação controlada na validação e reporte pareado no teste \\
 \addlinespace
-Variabilidade experimental & Resultados por execução e incerteza & Repetições com sementes distintas e análise adequada ao tamanho amostral \\
+Generalização e sensibilidade a dados & Desempenho externo e em subamostras & CheXpert 5x200 ($\text{P}@K$), RSNA (\textit{zero-shot}) e frações de treino (E4) \\
+\addlinespace
+Variabilidade experimental & Resultados por semente e incerteza & Três sementes pareadas (42, 123, 456) com reporte individual e agregado \\
 \bottomrule
 \end{tabularx}
 \end{table}

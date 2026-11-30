@@ -1,22 +1,24 @@
 \begin{table}[htbp]
 \centering
-\caption{Estratégias planejadas com política textual comum.}
+\caption{Estratégias experimentais planejadas sob política textual comum.}
 \label{tab:plano_experimentos}
 \small
 \renewcommand{\arraystretch}{1.2}
-\begin{tabularx}{\textwidth}{p{1cm}p{3cm}XX}
+\begin{tabularx}{\textwidth}{p{1.4cm}p{2.9cm}XX}
 \toprule
-\textbf{ID} & \textbf{Estratégia} & \textbf{Encoder visual} & \textbf{Texto e auxiliares} \\
+\textbf{ID} & \textbf{Estratégia} & \textbf{Codificador visual} & \textbf{Codificador textual e auxiliares} \\
 \midrule
 E0 & Inicialização congelada & Topologia ALTA sem atualização & Sem atualização \\
 \addlinespace
-E1 & Ajuste visual & Backbone ajustado; sem adapters visuais & Política original ALTA \\
+E1 & Ajuste visual denso & Backbone visual ajustado; sem adaptadores visuais; \texttt{pos\_embed} fixo & Política original ALTA \\
 \addlinespace
-E2 & ALTA original & Adapters visuais originais & Adapters textuais e política original \\
+E2 & ALTA original & Adaptadores visuais originais (\texttt{attn} e \texttt{mlp}) & Adaptadores textuais e política original \\
 \addlinespace
-E3 & LoRA visual & QKV e saída da atenção; sem adapters visuais & Política original ALTA \\
+E3 & LoRA visual (\texttt{attn}) & LoRA em \texttt{qkv} e \texttt{proj} ($r \in \{4, 8, 16\}$); sem adaptadores visuais & Política original ALTA \\
 \addlinespace
-E4 & Dados reduzidos & Comparação opcional com menos pares & Mesma política entre estratégias \\
+E3-MLP & Ablação LoRA (\texttt{attn+mlp}) & LoRA em \texttt{qkv}, \texttt{proj}, \texttt{fc1} e \texttt{fc2} ($r=8$); sem adaptadores visuais & Política original ALTA \\
+\addlinespace
+E4 & Dados reduzidos & Comparação exploratória com frações menores de pares & Mesma política entre estratégias \\
 \bottomrule
 \end{tabularx}
 \end{table}

@@ -38,15 +38,20 @@ def configure_alta_strategy(
     lora_rank: int = 0,
     lora_alpha: Optional[float] = None,
     lora_dropout: float = 0.0,
-) -> Dict[str, Union[str, int, float, List[str]]]:
+    lora_scope: str = "attn",
+) -> Dict[str, Union[str, int, float, Optional[str], List[str]]]:
     """Configure an ALTA instance after loading the shared starting checkpoint.
 
     ``alta`` uses the original trainable-parameter policy in both encoders.
     ``visual_full`` and ``visual_lora`` remove only visual adapters and keep the
     original text/auxiliary policy. ``frozen`` retains the original topology.
+    ``lora_scope`` selects ``"attn"`` (QKV and output projection) or
+    ``"attn_mlp"`` (attention projections plus visual MLP ``fc1``/``fc2``).
     """
     if strategy not in {"alta", "visual_full", "visual_lora", "frozen"}:
         raise ValueError(f"Unknown ALTA strategy: {strategy}")
+    if lora_scope not in {"attn", "attn_mlp"}:
+        raise ValueError(f"Unknown LoRA scope: {lora_scope}")
     if strategy == "visual_lora":
         if isinstance(lora_rank, bool) or not isinstance(lora_rank, int) or lora_rank <= 0:
             raise ValueError("visual_lora requires a positive rank")
@@ -56,7 +61,7 @@ def configure_alta_strategy(
             raise ValueError("LoRA alpha must be finite and positive")
         if not 0.0 <= lora_dropout < 1.0:
             raise ValueError("LoRA dropout must be in [0, 1)")
-    elif lora_rank != 0 or lora_alpha is not None or lora_dropout != 0.0:
+    elif lora_rank != 0 or lora_alpha is not None or lora_dropout != 0.0 or lora_scope != "attn":
         raise ValueError("LoRA configuration is only valid for visual_lora")
 
     blocks = getattr(model, "blocks", None)
@@ -103,6 +108,11 @@ def configure_alta_strategy(
                     block.attn.proj, nn.Linear
                 ):
                     raise ValueError("Visual attention projections must be linear layers")
+                if lora_scope == "attn_mlp" and (
+                    not isinstance(getattr(block.mlp, "fc1", None), nn.Linear)
+                    or not isinstance(getattr(block.mlp, "fc2", None), nn.Linear)
+                ):
+                    raise ValueError("Visual MLP projections must be linear layers for attn_mlp")
         model.blocks = nn.ModuleList(VisualBlockWithoutAdapters(block) for block in blocks)
 
     if strategy == "frozen":
@@ -124,6 +134,12 @@ def configure_alta_strategy(
             for index in range(len(model.blocks))
             for name in ("qkv", "proj")
         ]
+        if lora_scope == "attn_mlp":
+            targets.extend(
+                f"blocks.{index}.mlp.{name}"
+                for index in range(len(model.blocks))
+                for name in ("fc1", "fc2")
+            )
         injected = inject_lora(
             model, target_names=targets, r=lora_rank,
             lora_alpha=lora_alpha, lora_dropout=lora_dropout,
@@ -137,6 +153,7 @@ def configure_alta_strategy(
     total = sum(parameter.numel() for parameter in model.parameters())
     return {
         "strategy": strategy,
+        "lora_scope": lora_scope if strategy == "visual_lora" else None,
         "trainable_params": trainable,
         "total_params": total,
         "trainable_pct": 100.0 * trainable / total if total else 0.0,

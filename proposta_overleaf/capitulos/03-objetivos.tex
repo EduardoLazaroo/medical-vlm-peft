@@ -2,17 +2,16 @@
 \label{sec:objetivos}
 
 \subsection{Objetivo Geral}
-O objetivo geral deste trabalho é comparar experimentalmente o desempenho e o custo computacional de técnicas de adaptação eficiente de parâmetros (\textit{Adapters} e \textit{LoRA}) aplicadas ao alinhamento multimodal entre radiografias de tórax e relatórios clínicos em modelos de visão e linguagem, determinando a relação de custo-benefício entre consumo de recursos e qualidade das representações aprendidas.
+O objetivo geral desta pesquisa é investigar, comparar e caracterizar experimentalmente o compromisso entre custo computacional de treinamento e qualidade de alinhamento multimodal de estratégias de adaptação visual (ajuste visual denso, adaptadores originais do ALTA e LoRA visual) aplicadas ao alinhamento entre radiografias de tórax e relatórios clínicos.
 
 \subsection{Objetivos Específicos}
-A pesquisa contempla os seguintes objetivos específicos:
-
+Para alcançar o objetivo geral, os seguintes objetivos específicos foram definidos:
 \begin{enumerate}
-    \item Analisar o ALTA~\cite{lian2025alta}, incluindo adapters visuais e textuais, alinhamento global e local e perdas de reconstrução de imagem e texto;
-    \item Aplicar \textit{LoRA} às projeções de atenção visual, preservando a política textual e o ALTA original como referência;
-    \item Estruturar o protocolo experimental para garantir a uniformidade das divisões de dados por paciente, sementes aleatórias e hiperparâmetros de treinamento entre as abordagens avaliadas;
-    \item Executar ensaios de ajuste visual, ALTA original e \textit{LoRA} visual, coletando parâmetros treináveis, memória de vídeo alocada, tempo por época e GPU-horas;
-    \item Avaliar recuperação por estudo em ambas as direções com $\text{Recall}@K$ e \textit{Median Rank}, distinguindo-a da precisão por categoria no CheXpert 5x200;
-    \item Se houver viabilidade, realizar estudos de sensibilidade variando a disponibilidade de dados de treinamento para caracterizar o comportamento de cada método frente à escassez de pares imagem-texto;
-    \item Sintetizar os resultados obtidos em formato de artigo científico e proposta final com as recomendações práticas de uso de PEFT no domínio radiológico.
+    \item Mapear arquiteturalmente o modelo ALTA~\cite{lian2025alta}, isolando seus parâmetros congelados e treináveis nos codificadores visual e textual, o fluxo multi-vista/temporal e as quatro funções de perda de alinhamento e reconstrução;
+    \item Implementar módulos LoRA seletivos no codificador visual (nas projeções de atenção e, em estudo de ablação, nas camadas lineares do bloco MLP), preservando integralmente o modelo ALTA original e sua política textual como referência controlada;
+    \item Estabelecer protocolo experimental auditável com separação estrita por paciente, validação temporal de vistas prévias, calibração controlada da taxa de aprendizado na validação, sementes pareadas e registro de proveniência;
+    \item Executar os experimentos comparativos de inicialização congelada (E0), ajuste visual denso (E1), ALTA original (E2) e LoRA visual (E3), mensurando parâmetros treináveis, pico de memória CUDA, tempo por época, amostras por segundo e consumo em GPU-horas;
+    \item Avaliar a qualidade do alinhamento multimodal na recuperação cruzada por estudo em ambas as direções ($I \to T$ e $T \to I$) por meio de $\text{Recall}@1$, $\text{Recall}@5$, $\text{Recall}@10$ e \textit{Median Rank}, com inferência estatística por \textit{bootstrap} pareado por paciente;
+    \item Conduzir estudos de ablação variando o posto do LoRA ($r \in \{4, 8, 16\}$) e o escopo de injeção (\texttt{attn} versus \texttt{attn+mlp}), além de avaliar a generalização em bases externas complementares (CheXpert 5x200 para precisão por categoria e RSNA para classificação \textit{zero-shot});
+    \item Investigar, como eixo exploratório condicionado à disponibilidade computacional, o comportamento relativo das estratégias sob frações reduzidas de pares de treinamento, caracterizando a sensibilidade à escassez de dados clínicos.
 \end{enumerate}

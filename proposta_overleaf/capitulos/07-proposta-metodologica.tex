@@ -1,84 +1,56 @@
 \section{Proposta Metodológica}
 \label{sec:metodologia}
 
-Até o momento, foram obtidas contagens em um encoder visual simplificado e
-testes sintéticos das quatro perdas do ALTA. Não houve treinamento ou avaliação
-com dados médicos reais, nem medição de VRAM ou tempo em GPU para esta pesquisa.
+Esta seção detalha a arquitetura de referência, as variantes experimentais, a fundamentação das escolhas metodológicas, o controle de vazamento de dados, o protocolo de treinamento e avaliação estatística, os resultados esperados e o plano de viabilidade. Contagens preliminares em um codificador visual simplificado e testes unitários e sintéticos das quatro perdas do ALTA foram realizados até o momento; o treinamento e a avaliação em GPU com dados clínicos autorizados e pesos reais permanecem planejados para a etapa experimental.
 
-\subsection{Arquitetura e Estratégias}
-O modelo de referência é o ALTA original~\cite{lian2025alta}, com ViT-B
-pré-treinado por MRM~\cite{zhou2023mrm}, CXR-BERT~\cite{boecking2022cxrbert},
-adapters visuais e textuais e quatro perdas de alinhamento e reconstrução.
-O código original é preservado. As variantes controladas alteram somente o
-tratamento do backbone visual, mantendo a política textual e os componentes
-auxiliares originais:
+\subsection{Arquitetura de Referência e Estratégias Experimentais}
+O modelo ALTA original~\cite{lian2025alta}, composto por um ViT-B pré-treinado por MRM~\cite{zhou2023mrm}, pelo codificador textual CXR-BERT~\cite{boecking2022cxrbert}, por adaptadores visuais e textuais e por quatro funções de perda (contraste global, contraste local, reconstrução MIM e reconstrução MLM), foi adotado como referência. O código original do repositório do ALTA foi preservado intacto, enquanto um controlador externo implementa as variantes visuais mantendo exatamente a política textual e os componentes auxiliares originais:
 
 \begin{enumerate}
-    \item \textbf{E0 -- Inicialização congelada:} Nenhum parâmetro é atualizado. As projeções visuais ainda podem ser aleatórias, de modo que E0 não é necessariamente um VLM pré-alinhado.
-    \item \textbf{E1 -- Ajuste visual:} As matrizes do backbone visual são treinadas sem adapters visuais; embeddings posicionais fixos permanecem fixos.
-    \item \textbf{E2 -- ALTA original:} São mantidos os adapters visuais e textuais e a regra original de parâmetros treináveis.
-    \item \textbf{E3 -- LoRA visual:} Sem adapters visuais, LoRA é aplicado à projeção QKV conjunta e à projeção de saída da atenção. Os adapters textuais seguem a política de E2. O rank 8 é candidato primário; ranks 4 e 16 são secundários.
-    \item \textbf{E4 -- Dados reduzidos, opcional:} Se viável, investigar o comportamento das estratégias com frações menores dos pares de treinamento.
+    \item \textbf{E0 -- Inicialização congelada:} todos os parâmetros permanecem congelados. Como as cabeças de projeção visual iniciam sem alinhamento prévio, a estratégia E0 estabelece o patamar inicial de partida e não equivale a um VLM pré-alinhado.
+    \item \textbf{E1 -- Ajuste visual denso:} as matrizes do backbone visual (\texttt{patch\_embed}, blocos Transformer e normalizações) serão atualizadas sem adaptadores visuais, preservando fixos os \textit{embeddings} posicionais senoidais. A política textual permanece idêntica à de E2.
+    \item \textbf{E2 -- ALTA original (\textit{baseline} PEFT):} os adaptadores visuais e textuais originais e a regra oficial de parâmetros treináveis do ALTA são mantidos integralmente.
+    \item \textbf{E3 -- LoRA visual na atenção (\texttt{attn}):} os adaptadores visuais são removidos após verificação de saída inicial nula, e módulos LoRA serão injetados na projeção QKV conjunta e na projeção de saída (\texttt{proj}) de cada bloco visual. O posto $r=8$ constitui o candidato primário, enquanto $r \in \{4, 16\}$ compõem a curva de ablação de capacidade. Os adaptadores textuais seguem a mesma política de E2.
+    \item \textbf{E3-MLP -- Ablação LoRA visual em atenção e MLP (\texttt{attn+mlp}):} módulos LoRA serão aplicados adicionalmente às camadas lineares \texttt{fc1} e \texttt{fc2} do bloco MLP visual ($r=8$), equiparando os locais de adaptação aos adaptadores duplos do ALTA.
+    \item \textbf{E4 -- Sensibilidade ao volume de dados (eixo exploratório):} condicionada à viabilidade computacional, a comparação entre E1, E2 e E3 será repetida sob frações reduzidas dos pares de treinamento (por exemplo, 10\%, 25\% e 50\%).
 \end{enumerate}
 
 \input{tabelas/plano-experimentos}
 
-Os modelos devem compartilhar checkpoint MRM, arquivos CXR-BERT, divisões,
-inicialização por seed, pré-processamento e orçamento. Um checkpoint ALTA já
-treinado pelos autores, se disponível, é referência externa separada. O loop
-externo preserva o modelo e as perdas, mas usa uma GPU CUDA e corrige tratamento
-de lote e acumulação; não se presume reprodução bit a bit do treinamento
-distribuído oficial.
+Todas as variantes partirão do mesmo checkpoint MRM, dos mesmos arquivos CXR-BERT, das mesmas divisões de dados, do mesmo pré-processamento e das mesmas sementes aleatórias. Um checkpoint ALTA previamente treinado pelos autores, caso disponibilizado, atuará exclusivamente como referência externa separada. O laço externo de treinamento preserva o modelo e as quatro perdas originais, corrige a acumulação ponderada por amostra em GPU CUDA única, adiciona suporte a retomada segura de treinamento e guarda checkpoints intermediários para seleção de época na validação; portanto, a reprodução numérica bit a bit do treinamento distribuído original em quatro GPUs não é assumida.
+
+\subsection{Fundamentação das Escolhas Metodológicas}
+As decisões de projeto do protocolo foram fundamentadas em critérios técnicos da literatura:
+\begin{itemize}
+    \item \textbf{Escolha de $r=8$ como posto primário e $r \in \{4, 16\}$ como ablação:} valores entre 4 e 16 correspondem à faixa de melhor compromisso entre capacidade e regularização reportada para ViTs e radiografia de tórax~\cite{hu2022lora,lian2024peft}, mantendo fator de escala padrão $\alpha_{\text{lora}} = 2r$.
+    \item \textbf{Inclusão da ablação \texttt{attn+mlp}:} como o ALTA possui \texttt{attn\_adapter} e \texttt{mlp\_adapter}, testar LoRA apenas na atenção poderia penalizar a técnica por diferença de localização; a variante \texttt{attn+mlp} isola o efeito da família PEFT frente ao efeito estrutural.
+    \item \textbf{Calibração controlada da taxa de aprendizado na validação:} no script original do ALTA, a taxa base $\text{blr} = 1{,}5 \times 10^{-4}$ para lote efetivo 256 resultava em taxa efetiva de $5{,}625 \times 10^{-5}$ para lote 96. Além disso, ajuste denso (E1), adaptadores (E2) e LoRA (E3) exibem sensibilidades distintas à taxa de aprendizado. Assim, a regra de escalamento linear por lote efetivo será adotada como ponto de partida, e uma grade enxuta de taxas de aprendizado será verificada na validação para cada estratégia, evitando viés estrutural contra E1 ou E3.
+    \item \textbf{Seleção de época na validação:} checkpoints periódicos serão salvos para selecionar a melhor época no conjunto de validação, evitando que sobreajuste tardio penalize desproporcionalmente o ajuste visual denso (E1).
+    \item \textbf{Lote físico contrastivo:} em perdas InfoNCE globais e locais, a acumulação de gradientes não amplia o conjunto de amostras negativas do minilote físico. Dessa forma, o maior lote físico comportado pela GPU disponível será priorizado e mantido idêntico entre as estratégias.
+\end{itemize}
 
 \subsection{Dados e Controle de Vazamento}
-MIMIC-CXR-JPG e MIMIC-CXR fornecem imagens e laudos, respectivamente, mediante
-credenciamento e termos de uso. As divisões serão feitas por paciente e
-verificadas contra um índice independente de imagens, estudos e datas. Vistas
-prévias devem pertencer ao mesmo paciente e anteceder o estudo atual. A
-composição do pré-treinamento dos checkpoints também deverá ser investigada,
-pois a divisão posterior não elimina eventual sobreposição anterior.
+Os conjuntos MIMIC-CXR-JPG~\cite{johnson2019mimic} e MIMIC-CXR fornecerão, respectivamente, as radiografias e os relatórios clínicos mediante credenciamento e aceite dos termos de uso no PhysioNet. As divisões de treinamento, validação e teste serão construídas estritamente por paciente e auditadas automaticamente por um validador independente frente a um índice confiável de imagens, estudos e carimbos temporais ISO 8601. O procedimento assegura que nenhum paciente ou imagem ocorra em mais de uma partição, que cada estudo seja único em seu conjunto e que vistas prévias pertençam ao mesmo paciente com data anterior ao estudo atual. A proveniência dos conjuntos de pré-treinamento dos checkpoints MRM e CXR-BERT será verificada previamente para identificar eventual sobreposição com o conjunto de teste do MIMIC-CXR.
 
-CheXpert 5x200 poderá complementar a recuperação por categoria; o RSNA será
-considerado para classificação \textit{zero-shot}, não como prova de
-generalização da recuperação imagem-laudo. Bases alternativas exigem avaliação
-de licença, pareamento e disponibilidade de histórico temporal.
+Como avaliação externa complementar, o conjunto CheXpert 5x200~\cite{irvin2019chexpert} apoiará a análise de recuperação por categoria ($\text{P}@K$) e o conjunto RSNA Pneumonia~\cite{shih2019rsna} apoiará a verificação de classificação \textit{zero-shot}, sem substituir a recuperação imagem-laudo como evidência primária.
 
-\subsection{Treinamento e Medição}
-Como configuração inicial sujeita a piloto, propõem-se AdamW
-($\beta_1=0.9$, $\beta_2=0.95$), taxa inicial $1.5\times10^{-4}$,
-decaimento de peso 0.05, 30 épocas e aquecimento de 5 épocas. O lote físico
-será definido conforme a GPU; acumular gradientes não aumenta o conjunto de
-negativos de cada lote contrastivo. Serão usadas inicialmente as seeds 42,
-123 e 456. A seleção de configurações ocorrerá na validação, não no teste.
+\subsection{Treinamento, Medição e Análise Estatística}
+O otimizador AdamW ($\beta_1 = 0{,}9$, $\beta_2 = 0{,}95$, decaimento de peso $0{,}05$) com agendamento cosseno, aquecimento linear e precisão mista CUDA (\textit{Automatic Mixed Precision} -- AMP com escalador persistente entre épocas) será empregado como configuração base, ajustada após o piloto em GPU. As sementes aleatórias 42, 123 e 456 serão executadas de forma pareada entre as estratégias, com seleção de hiperparâmetros conduzida estritamente no conjunto de validação.
 
-Serão registrados parâmetros treináveis, tempo por época, amostras por segundo,
-pico de memória alocada pelo PyTorch CUDA e GPU-horas. O tempo por época não
-inclui preparação inicial, carregamento dos pesos ou gravação de checkpoints. Hashes dos
-insumos e do código, versões, GPU e parâmetros treináveis serão registrados.
-O perfil estático do encoder simplificado não substitui essas medições.
+Os parâmetros treináveis, o tempo por época, a vazão em amostras por segundo, o pico de memória CUDA alocada e o consumo em GPU-horas serão registrados automaticamente em cada execução, juntamente com \textit{hashes} SHA-256 dos dados, dos pesos iniciais, do código e das versões de dependências. O tempo por época contabiliza o carregamento e o processamento dos lotes, excluindo leitura inicial de pesos e gravação de checkpoints.
 
-\subsection{Avaliação e Análise Estatística}
-Na recuperação por estudo, todas as imagens e textos com o mesmo identificador
-de estudo são positivos. Serão reportados $\text{Recall}@1$, $\text{Recall}@5$,
-$\text{Recall}@10$ e posição mediana nas duas direções. O ALTA usa P@K por
-categoria no CheXpert 5x200; essa métrica será identificada separadamente e
-somente comparada ao artigo se amostras e pré-processamento forem equivalentes.
-
-Para $H_2$, a diferença primária é $\text{Recall}@5$ imagem-texto de E3 rank 8
-menos E2. Propõe-se margem operacional de 3 pontos percentuais, sujeita à
-aprovação \textbf{antes} de examinar o teste. A não inferioridade requer que
-o limite inferior unilateral de 95\% de bootstrap pareado por paciente seja
-maior que $-3$ pontos percentuais. Esse intervalo estima incerteza de
-amostragem de pacientes condicionada às seeds treinadas; resultados individuais
-por seed e a direção texto-imagem também serão apresentados. A margem não é
-um limite clínico validado.
+Na avaliação de recuperação por estudo, as métricas $\text{Recall}@1$, $\text{Recall}@5$, $\text{Recall}@10$ e \textit{Median Rank} serão reportadas nas direções $I \to T$ e $T \to I$. Para a hipótese $H_2$, a diferença primária corresponde a $\text{Recall}@5_{I \to T}$ da estratégia E3 ($r=8$) menos E2. Uma margem operacional preliminar de 3 pontos percentuais foi definida para validação prévia com o orientador antes do exame do conjunto de teste, considerando também a escala empírica do $\text{Recall}@5$ observada na validação para o tamanho de galeria adotado. A não inferioridade exigirá que o limite inferior unilateral de 95\% do \textit{bootstrap} pareado por paciente supere $-3$ pontos percentuais. Os resultados individuais por semente e a direção $T \to I$ serão reportados integralmente para transparência quanto à variabilidade de treinamento. A Tabela~\ref{tab:matriz_alinhamento} resume o alinhamento entre metas, evidências e critérios de comprovação.
 
 \input{tabelas/matriz-alinhamento}
 
-\subsection{Viabilidade e Cronograma}
-O acesso aos dados, aos pesos e à GPU ainda precisa ser confirmado. O link de
-pesos ALTA indicado no repositório retornou HTTP 404 sem autenticação na
-verificação de 30 de novembro de 2026. A margem, a contribuição esperada e os
-recursos disponíveis serão discutidos com o orientador.
+\subsection{Resultados Esperados, Estudos de Ablação e Generalização}
+A execução do protocolo permitirá caracterizar empiricamente a fronteira custo-desempenho entre E1, E2 e E3 sob condições controladas. Os resultados experimentais deverão evidenciar: (i) forte redução de parâmetros treináveis no codificador visual com LoRA, acompanhada da quantificação objetiva de quanto dessa redução é efetivamente convertido em menor VRAM e menor tempo por época no ALTA completo; (ii) desempenho competitivo de E3 frente a E2 na recuperação cruzada, identificando se a inclusão do bloco MLP (\texttt{attn+mlp}) ou a variação do posto ($r=4, 8, 16$) é determinante para alcançar não inferioridade; e (iii) evidências sobre a degradação relativa das técnicas sob menor volume de dados (E4).
+
+Além dos ganhos, as limitações esperadas serão analisadas criticamente, incluindo o impacto de falsos negativos semânticos na recuperação exata por estudo (laudos normais de pacientes distintos), o efeito do tamanho físico reduzido de lote em GPU única sobre perdas contrastivas e a restrição populacional e linguística do MIMIC-CXR (instituição única e laudos em inglês). A capacidade de generalização fora da distribuição de treinamento será discutida com base nas avaliações externas no CheXpert 5x200 e no RSNA Pneumonia.
+
+\subsection{Viabilidade, Plano de Contingência e Cronograma}
+O acesso autorizado ao MIMIC-CXR e ao MIMIC-CXR-JPG, a disponibilidade de GPU CUDA institucional e a obtenção dos pesos oficiais do ALTA (cujo endereço público retornou HTTP 404 na verificação de 30 de novembro de 2026) constituem dependências operacionais em andamento.
+
+Para assegurar compatibilidade com o prazo disponível, a execução seguirá um plano em fases com contingência explícita: (1) validação do piloto em GPU CUDA com os pesos MRM e CXR-BERT para medir o tempo real por época e o maior lote físico suportado; (2) execução prioritária do núcleo comparativo (E0, E1, E2 e E3 $r=8$ em três sementes) e da ablação \texttt{attn+mlp}; (3) caso o orçamento de GPU inviabilize 15 ou mais treinamentos sobre todo o MIMIC-CXR, adoção de um subconjunto estratificado por paciente previamente congelado e idêntico para todas as variantes, preservando o rigor comparativo; e (4) execução das ablações secundárias ($r=4, 16$, E4 e benchmarks externos) conforme a margem computacional restante. O cronograma atualizado consta na Tabela~\ref{tab:cronograma}.
 
 \input{tabelas/cronograma}

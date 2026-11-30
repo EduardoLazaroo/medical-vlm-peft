@@ -90,6 +90,23 @@ class ALTAExperimentTests(unittest.TestCase):
         self.assertEqual(report["trainable_params"], 0)
         self.assertTrue(all(not parameter.requires_grad for parameter in model.parameters()))
 
+    def test_visual_lora_attn_mlp_ablation_targets_both_attention_and_mlp(self):
+        original = TinyALTA()
+        attn_only = copy.deepcopy(original)
+        attn_mlp = copy.deepcopy(original)
+        report_attn = configure_alta_strategy(attn_only, "visual_lora", lora_rank=2, lora_scope="attn")
+        report_mlp = configure_alta_strategy(attn_mlp, "visual_lora", lora_rank=2, lora_scope="attn_mlp")
+        self.assertEqual(report_attn["lora_scope"], "attn")
+        self.assertEqual(report_mlp["lora_scope"], "attn_mlp")
+        self.assertEqual(len(report_mlp["lora_targets"]), 8)
+        self.assertIsInstance(attn_mlp.blocks[0].mlp.fc1, LoRALinear)
+        self.assertIsInstance(attn_mlp.blocks[0].mlp.fc2, LoRALinear)
+        self.assertGreater(report_mlp["trainable_params"], report_attn["trainable_params"])
+        inputs = torch.randn(2, 4, 8)
+        torch.testing.assert_close(attn_mlp.blocks[0](inputs), attn_only.blocks[0](inputs))
+        with self.assertRaisesRegex(ValueError, "only valid for visual_lora"):
+            configure_alta_strategy(copy.deepcopy(original), "alta", lora_scope="attn_mlp")
+
 
 if __name__ == "__main__":
     unittest.main()

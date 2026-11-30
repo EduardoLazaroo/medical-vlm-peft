@@ -48,8 +48,8 @@
 }
 
 \author{
-    \textbf{Eduardo}\\[0.3em]
-    \small Instituição e orientador: a confirmar
+    \textbf{Eduardo Lázaro}\\[0.3em]
+    \small Instituição e orientador: preencher antes da submissão final
 }
 
 \date{Dezembro de 2026}
@@ -60,7 +60,7 @@
 \thispagestyle{empty}
 
 \begin{abstract}
-\noindent A adaptação de Modelos de Visão e Linguagem (VLMs) para o domínio médico impõe desafios computacionais decorrentes do volume de parâmetros e da complexidade dos laudos radiológicos. O ALTA (\textit{IEEE TMI, 2025}) aplica adaptadores aos encoders visual e textual. Esta proposta preserva o ALTA original e compara seus adaptadores visuais com ajuste visual convencional e LoRA visual, mantendo a política textual comum. Pretende-se mensurar parâmetros treináveis, memória de vídeo, tempo e recuperação imagem-texto em dados autorizados do MIMIC-CXR. O CheXpert poderá complementar a avaliação; o RSNA poderá apoiar classificação \textit{zero-shot}. A redução dos dados é opcional. A margem de comparação e a viabilidade serão confirmadas antes do teste final.
+\noindent A adaptação de Modelos de Visão e Linguagem (VLMs) para o domínio radiológico impõe custos computacionais elevados e risco de sobreajuste devido ao volume de parâmetros e à complexidade dos laudos clínicos. A arquitetura ALTA (\textit{IEEE TMI, 2025}) incorpora adaptadores nos codificadores visual e textual para alinhar radiografias de tórax a relatórios médicos, mas não investiga técnicas de adaptação de baixo posto (\textit{Low-Rank Adaptation} -- LoRA) em comparação controlada. Esta proposta preserva o modelo ALTA original como referência e investiga a substituição de seus adaptadores visuais por ajuste visual denso e por LoRA visual (na atenção e em ablação com o bloco MLP), sob uma política textual comum. Parâmetros treináveis, pico de memória de vídeo (VRAM), tempo por época, consumo em GPU-horas e recuperação cruzada imagem-texto serão mensurados em dados autorizados do MIMIC-CXR com divisão estrita por paciente. As bases CheXpert e RSNA serão empregadas de forma complementar para análise de generalização, e a redução controlada do volume de dados será avaliada como eixo exploratório. As margens operacionais, os hiperparâmetros calibrados na validação e o escopo computacional serão consolidados com o orientador antes da avaliação no conjunto de teste.
 \end{abstract}
 
 \vspace{0.8em}

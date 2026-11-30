@@ -1,85 +1,100 @@
 \section{Fundamentação Teórica}
 \label{sec:fundamentacao}
 
-Esta seção apresenta a fundamentação teórica necessária para o desenvolvimento da pesquisa: a representação visual por meio de Vision Transformers, a codificação de linguagem clínica, os objetivos de alinhamento contrastivo multimodal e a formulação dos métodos de adaptação eficiente de parâmetros (PEFT).
+Esta seção apresenta os conceitos fundamentais que sustentam a pesquisa: a representação visual com \textit{Vision Transformers} e modelagem mascarada, a codificação textual clínica, o alinhamento contrastivo multimodal, a formulação matemática das técnicas PEFT e as métricas de avaliação e inferência estatística.
 
 \subsection{Vision Transformers e Aprendizado Mascarado}
-Os Vision Transformers (ViT) processam imagens dividindo uma entrada bidimensional $I \in \mathbb{R}^{H \times W \times C}$ em uma sequência de $N$ patches planos $x_p \in \mathbb{R}^{N \times (P^2 C)}$, onde $(P, P)$ é a resolução espacial de cada patch e $N = \frac{HW}{P^2}$. Os patches são projetados linearmente em um espaço de dimensão latente $D$ e somados a embeddings posicionais $E_{\mathrm{pos}} \in \mathbb{R}^{(N+1) \times D}$, incorporando um token de classificação prepêndice $[\mathrm{CLS}]$:
-
+Os \textit{Vision Transformers} (ViT)~\cite{dosovitskiy2021vit} processam imagens dividindo uma entrada bidimensional $I \in \mathbb{R}^{H \times W \times C}$ em uma sequência de $N$ recortes (\textit{patches}) planos $x_p \in \mathbb{R}^{N \times (P^2 C)}$, em que $(P, P)$ corresponde à resolução espacial de cada recorte e $N = \frac{HW}{P^2}$. Os recortes são projetados linearmente em um espaço de dimensão latente $D$ e somados a \textit{embeddings} posicionais $E_{\mathrm{pos}} \in \mathbb{R}^{(N+1) \times D}$, incorporando um token de classificação anteposto $[\mathrm{CLS}]$:
 \begin{equation}
 z_0 = [x_{\mathrm{class}}; x_p^1 E; x_p^2 E; \dots; x_p^N E] + E_{\mathrm{pos}}.
 \end{equation}
 
-O \textit{Masked Record Modeling} (MRM)~\cite{zhou2023mrm} combina reconstrução de imagem e texto mascarados para aprender representações radiológicas. O ALTA utiliza o encoder visual MRM, incorpora informação temporal e de múltiplas vistas e preserva objetivos de reconstrução durante o alinhamento.
+Os \textit{Masked Autoencoders} (MAE)~\cite{he2022mae} introduziram o pré-treinamento autossupervisionado por mascaramento elevado de recortes visuais e reconstrução dos pixels omitidos. Sobre essa base, o \textit{Masked Record Modeling} (MRM)~\cite{zhou2023mrm} combina reconstrução de imagem mascarada e de texto mascarado para aprender representações radiológicas de grão fino. O modelo ALTA~\cite{lian2025alta} adota o codificador visual ViT-B pré-treinado por MRM, incorpora \textit{embeddings} temporais e de incidência (frontal e lateral) e preserva os objetivos de reconstrução durante o alinhamento multimodal.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.9\textwidth]{figuras/overview.jpg}
-\caption{Visão geral do ALTA e da integração de adaptadores. Fonte: Lian et al.~\cite{lian2025alta}.}
+\caption{Visão geral da arquitetura ALTA e da integração de adaptadores. Fonte: Lian et al.~\cite{lian2025alta}.}
 \label{fig:alta}
 \end{figure}
 
 \subsection{Codificação Textual Clínica (CXR-BERT)}
-A linguagem de laudos radiológicos possui vocabulário especializado com alta densidade de negações e sentenças compostas. O \textit{BiomedVLP CXR-BERT}~\cite{boecking2022cxrbert} é uma variante especializada do BERT pré-treinada sobre extensos corpora de radiologia (MIMIC-CXR), utilizando tokenização adaptada para jargão médico. Para uma sequência de tokens $T = [t_1, t_2, \dots, t_L]$, o codificador produz representações contextuais $H_{\mathrm{txt}} \in \mathbb{R}^{L \times D_{\mathrm{txt}}}$ e um vetor global $h_{\mathrm{[CLS]}} \in \mathbb{R}^{D_{\mathrm{txt}}}$.
+Os relatórios radiológicos exibem vocabulário especializado com elevada frequência de negações e comparações evolutivas. O modelo \textit{BiomedVLP CXR-BERT}~\cite{boecking2022cxrbert} é uma variante especializada do BERT pré-treinada sobre corpora biomédicos e radiológicos (incluindo MIMIC-CXR), empregando tokenização adaptada à terminologia médica. Para uma sequência de tokens $T = [t_1, t_2, \dots, t_L]$, o codificador textual gera representações contextuais $H_{\mathrm{txt}} \in \mathbb{R}^{L \times D_{\mathrm{txt}}}$ e um vetor global $h_{\mathrm{[CLS]}} \in \mathbb{R}^{D_{\mathrm{txt}}}$.
 
 \subsection{Alinhamento Multimodal Contrastivo}
-A ligação entre a modalidade visual e textual é obtida por projeções lineares que mapeiam as representações para um espaço latente compartilhado de dimensão normalizada $d_e = 128$:
+A correspondência entre as modalidades visual e textual ocorre por meio de projeções lineares que mapeiam as representações para um espaço latente compartilhado normalizado de dimensão $d_e = 128$:
 \begin{equation}
 v = \frac{g_{\mathrm{vis}}(z_{\mathrm{vis}})}{\|g_{\mathrm{vis}}(z_{\mathrm{vis}})\|_2}, \quad u = \frac{g_{\mathrm{txt}}(h_{\mathrm{[CLS]}})}{\|g_{\mathrm{txt}}(h_{\mathrm{[CLS]}})\|_2}.
 \end{equation}
 
-O alinhamento global emprega a função de perda simétrica InfoNCE (CLIP loss):
+O alinhamento global utiliza a perda contrastiva simétrica InfoNCE~\cite{radford2021clip}:
 \begin{equation}
 \mathcal{L}_{I \to T} = -\frac{1}{B} \sum_{i=1}^B \log \frac{\exp(\langle v_i, u_i \rangle / \tau)}{\sum_{j=1}^B \exp(\langle v_i, u_j \rangle / \tau)},
 \end{equation}
 \begin{equation}
 \mathcal{L}_{T \to I} = -\frac{1}{B} \sum_{i=1}^B \log \frac{\exp(\langle u_i, v_i \rangle / \tau)}{\sum_{j=1}^B \exp(\langle u_i, v_j \rangle / \tau)},
 \end{equation}
-onde $\tau$ é a temperatura e $B$ o tamanho do minilote. No código ALTA, o parâmetro aprendido é $s=\log(1/\tau)$ e $\exp(s)$ multiplica a similaridade. O alinhamento local complementa essa formulação por meio de similaridades entre patches visuais e tokens clínicos~\cite{huang2021gloria,lian2025alta}.
+em que $\tau$ representa a temperatura e $B$ indica o tamanho físico do minilote. Na implementação do ALTA, o parâmetro aprendido corresponde a $s = \log(1/\tau)$, e o fator $\exp(s)$ multiplica a similaridade cosseno. O alinhamento local complementa essa formulação por meio de atenção cruzada suave entre recortes visuais e tokens do laudo~\cite{huang2021gloria,lian2025alta}.
 
-O ALTA combina quatro perdas: contraste global, contraste local, reconstrução de imagem mascarada (MIM) e reconstrução de texto mascarado (MLM). O artigo apresenta pesos para os componentes; o loop disponibilizado soma os quatro com peso unitário. A frontal é usada em $448 \times 448$ como alvo de reconstrução e redimensionada para $224 \times 224$ no encoder.
+A função objetivo do ALTA combina quatro termos: contraste global, contraste local, reconstrução de imagem mascarada (MIM) e reconstrução de texto mascarado (MLM). Embora o artigo apresente pesos para os termos, o laço de treinamento disponibilizado no repositório oficial soma os quatro componentes com peso unitário. A radiografia frontal é mantida em resolução $448 \times 448$ como alvo da reconstrução MIM e redimensionada para $224 \times 224$ na entrada do codificador visual.
 
 \subsection{Formulação Matemática dos Métodos PEFT}
 
-\subsubsection{Módulos Adaptadores (Bottleneck Adapters)}
-Propostos por Houlsby et al.~\cite{houlsby2019adapter}, os adaptadores operam como pequenos blocos gargalo compostos por duas transformações lineares intercaladas por uma não-linearidade:
+\subsubsection{Módulos Adaptadores (\textit{Bottleneck Adapters})}
+Propostos por Houlsby et al.~\cite{houlsby2019adapter} e estendidos em variantes paralelas por Pfeiffer et al.~\cite{pfeiffer2021adapterfusion}, os adaptadores operam como blocos gargalo compostos por duas projeções lineares intercaladas por uma função de ativação não linear $\sigma$:
 \begin{equation}
 \delta(h) = \sigma(h W_{\text{down}}) W_{\text{up}}, \qquad
-\text{Adapter}_{\text{attn}}(h)=h+\delta(h),
+\text{Adapter}_{\text{attn}}(h) = h + \delta(h),
 \end{equation}
-onde $W_{\text{down}} \in \mathbb{R}^{D \times d_m}$, $W_{\text{up}} \in \mathbb{R}^{d_m \times D}$, com dimensão interna $d_m \ll D$. O adapter paralelo ao MLP usa apenas o ramo $\delta$, sem atalho próprio. O ALTA incorpora adaptadores nos blocos visuais e textuais:
+em que $W_{\text{down}} \in \mathbb{R}^{D \times d_m}$ e $W_{\text{up}} \in \mathbb{R}^{d_m \times D}$, com dimensão interna $d_m \ll D$ ($d_m = 192$ para $D = 768$ no ALTA). O adaptador acoplado em paralelo ao bloco MLP emprega apenas o ramo $\delta$, escalonado pelo fator $\alpha = 0{,}5$:
 \begin{equation}
 h_{\text{out}} = h + \text{MLP}(\text{LN}(h)) + \alpha \cdot \delta_{\text{mlp}}(\text{LN}(h)).
 \end{equation}
+A projeção final $W_{\text{up}}$ de cada adaptador é inicializada em zero, de modo que os blocos visuais iniciam o treinamento preservando exatamente o fluxo do modelo pré-treinado.
 
 \subsubsection{Adaptação de Baixo Posto (LoRA)}
-A técnica LoRA~\cite{hu2022lora} baseia-se na premissa empírica de que as matrizes de atualização de pesos durante o aprendizado exibem uma dimensão intrínseca baixa (\textit{low intrinsic rank}). Para uma matriz de pesos original congelada $W_0 \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$, a modificação $\Delta W$ é fatorada no produto de duas matrizes de posto reduzido $r \ll \min(d_{\text{in}}, d_{\text{out}})$:
+A técnica LoRA~\cite{hu2022lora} fundamenta-se na evidência empírica de que as atualizações de pesos durante a adaptação de redes pré-treinadas possuem dimensão intrínseca reduzida. Para uma matriz pré-treinada congelada $W_0 \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$, a atualização $\Delta W$ é fatorada no produto de duas matrizes de posto $r \ll \min(d_{\text{in}}, d_{\text{out}})$:
 \begin{equation}
 W = W_0 + \Delta W = W_0 + \frac{\alpha_{\text{lora}}}{r} B A,
 \end{equation}
-onde $A \in \mathbb{R}^{r \times d_{\text{in}}}$ é inicializada com distribuição Kaiming uniforme na implementação deste projeto e $B \in \mathbb{R}^{d_{\text{out}} \times r}$ é inicializada com zeros, garantindo $\Delta W = 0$ no início do treinamento. A saída para um vetor de ativação $x$ é dada por:
+em que $A \in \mathbb{R}^{r \times d_{\text{in}}}$ é inicializada por distribuição Kaiming uniforme e $B \in \mathbb{R}^{d_{\text{out}} \times r}$ é inicializada com zeros, garantindo $\Delta W = 0$ no início do treinamento. Para um vetor de entrada $x$, a projeção resultante assume a forma:
 \begin{equation}
 h = W_0 x + \frac{\alpha_{\text{lora}}}{r} B A x.
 \end{equation}
+Extensões recentes, como o DoRA~\cite{liu2024dora}, decompõem o peso em magnitude e direção para aproximar ainda mais o comportamento do ajuste completo, reforçando o potencial de métodos baseados em baixo posto.
 
-\subsubsection{Diferença Estrutural e Comportamento de Memória}
-As técnicas diferem quanto ao congelamento dos pesos e à topologia do modelo, conforme sintetizado na Tabela~\ref{tab:peft_comparison}. A atualização LoRA pode ser fundida aos pesos após o treinamento, eliminando sua operação separada na inferência. A latência efetiva e a memória de execução dependem da implementação e do hardware e não foram medidas neste projeto.
+\subsubsection{Diferenças Estruturais e Impacto Computacional}
+As estratégias comparadas diferem quanto aos pesos ajustados, à topologia do grafo computacional e ao comportamento potencial de inferência, conforme a Tabela~\ref{tab:peft_comparison}. A atualização LoRA permite fusão linear aos pesos congelados $W_0$ após o treinamento; entretanto, como a arquitetura comparada mantém os adaptadores textuais do ALTA, o impacto líquido em latência e memória de execução depende de medição empírica direta.
 
 \begin{table}[htbp]
 \centering
-\caption{Comparação Estrutural e Computacional entre Técnicas de Adaptação.}
+\caption{Comparação estrutural e computacional entre as estratégias visuais sob política textual comum.}
 \label{tab:peft_comparison}
 \small
 \renewcommand{\arraystretch}{1.25}
 \begin{tabularx}{\textwidth}{lXXX}
 \toprule
-\textbf{Característica} & \textbf{Ajuste visual} & \textbf{ALTA original} & \textbf{LoRA visual} \\
+\textbf{Característica} & \textbf{Ajuste visual (E1)} & \textbf{ALTA original (E2)} & \textbf{LoRA visual (E3)} \\
 \midrule
-\textbf{Pesos Visuais} & Ajustados & Densos congelados & Densos congelados \\
-\textbf{Parâmetros Treináveis} & Pesos visuais e política textual comum & Adapters visuais e textuais & LoRA visual e adapters textuais \\
-\textbf{Latência de Inferência} & A medir & Operações adicionais; a medir & Fusão possível; a medir \\
-\textbf{Pico de VRAM no Treino} & A medir & A medir & A medir \\
-\textbf{Topologia de Grafo} & Inalterada & Camadas adicionais & Derivação linear paralela \\
+\textbf{Pesos visuais densos} & Atualizados & Congelados & Congelados \\
+\textbf{Módulos visuais ajustados} & Backbone visual completo & Adaptadores em atenção e MLP & Matrizes $A, B$ em atenção (e MLP na ablação) \\
+\textbf{Política textual} & Política original ALTA & Política original ALTA & Política original ALTA \\
+\textbf{Topologia do ramo visual} & Inalterada & Blocos gargalo adicionais & Derivação linear fundível \\
+\textbf{VRAM e tempo em GPU} & A mensurar & A mensurar & A mensurar \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\subsection{Métricas de Recuperação e Análise Estatística}
+\label{subsec:metricas_teoria}
+
+Na recuperação cruzada por estudo, seja $Q$ o conjunto de consultas de uma modalidade (por exemplo, radiografias) e $r_i \ge 1$ a menor posição ocupada por um item positivo correspondente ao mesmo estudo da consulta $i$ quando os candidatos da outra modalidade são ordenados por similaridade cosseno decrescente. A métrica $\text{Recall}@K$ e a posição mediana (\textit{Median Rank} -- $\text{MedR}$) são definidas por:
+\begin{equation}
+\text{Recall}@K = \frac{100}{|Q|} \sum_{i=1}^{|Q|} \mathbb{I}(r_i \le K), \qquad
+\text{MedR} = \operatorname{mediana}\big(\{r_i\}_{i=1}^{|Q|}\big),
+\end{equation}
+calculadas separadamente nas direções $I \to T$ e $T \to I$, com $K \in \{1, 5, 10\}$.
+
+No protocolo complementar por categoria (como no CheXpert 5x200), a precisão nas $K$ primeiras posições ($\text{P}@K$) mensura a fração média dos $K$ textos recuperados que compartilham a mesma classe patológica da imagem de consulta. Essa métrica difere conceitualmente do $\text{Recall}@K$ por estudo exato e será reportada em separado.
+
+Para comparar uma estratégia candidata (E3) em relação à referência (E2) sem violar a independência entre estudos do mesmo indivíduo, o método de \textit{bootstrap} pareado por agrupamento de pacientes (\textit{patient-cluster bootstrap})~\cite{efron1993bootstrap} é adotado. Em cada reamostragem com reposição dos $N_p$ pacientes do conjunto avaliado, todas as consultas associadas aos pacientes sorteados são mantidas em conjunto para ambas as estratégias e mesmas sementes aleatórias, obtendo a distribuição empírica da diferença $\Delta = \text{Recall}@5_{\text{E3}} - \text{Recall}@5_{\text{E2}}$ em pontos percentuais. A hipótese de não inferioridade sob margem operacional $\delta > 0$ requer que o limite inferior unilateral de 95\% dessa distribuição satisfaça $\text{LI}_{95\%}(\Delta) > -\delta$.

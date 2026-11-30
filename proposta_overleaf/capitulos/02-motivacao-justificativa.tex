@@ -1,31 +1,43 @@
 \section{Motivação e Justificativa}
 \label{sec:motivacao}
 
-\subsection{Cenário Computacional e Metodológico}
-O treinamento e a especialização de arquiteturas neurais multimodais demandam infraestrutura computacional intensiva, normalmente baseada em múltiplos aceleradores gráficos de alta capacidade de memória. Em ambientes acadêmicos e laboratoriais com recursos de GPU mais limitados, o custo de realizar o ajuste completo de todos os parâmetros dos codificadores representa um gargalo significativo para o desenvolvimento de pesquisas experimentais.
+\subsection{Problema de Pesquisa e Justificativa}
+\label{subsec:problema}
 
-Adicionalmente, o ajuste fino convencional de redes profundas sobre bases médicas relativamente pequenas incorre no risco de esquecimento catastrófico das características pré-treinadas e em sobreajuste aos dados de treinamento~\cite{pmlr2024peftmedical}.
+A adaptação de arquiteturas multimodais para o domínio radiológico demanda infraestrutura intensiva de aceleradores gráficos, frequentemente composta por múltiplos nós de GPU com elevada capacidade de memória. Em ambientes acadêmicos e hospitalares com orçamento computacional restrito, o ajuste integral de codificadores densos constitui um gargalo operacional e aumenta o risco de esquecimento catastrófico e sobreajuste em conjuntos clínicos especializados~\cite{pmlr2024peftmedical}.
 
-\subsection{Lacuna na Literatura}
-Embora a literatura recente de PEFT comprove ganhos de eficiência paramétrica em diversas tarefas de aprendizado de máquina, três pontos justificam a investigação sistemática no contexto de modelos de visão e linguagem para radiografia:
-
+Embora o modelo ALTA~\cite{lian2025alta} tenha reduzido substancialmente a fração de parâmetros ajustáveis por meio de blocos adaptadores gargalo (\textit{Bottleneck Adapters}), três limitações concretas motivam uma investigação experimental sistemática:
 \begin{enumerate}
-    \item \textbf{Exploração de técnicas no ALTA:} O ALTA~\cite{lian2025alta} utiliza adaptadores nos encoders visual e textual. A substituição controlada dos adaptadores visuais por LoRA~\cite{hu2022lora}, mantendo a política textual, não foi avaliada no artigo.
-    \item \textbf{Diferença entre parâmetros treináveis e memória de execução:} A contagem percentual de parâmetros reduzidos nem sempre reflete proporcionalmente a diminuição no consumo de memória de vídeo (\textit{VRAM}) e o tempo de época durante o treinamento, uma vez que as ativações intermediárias mantidas para o cálculo de gradientes continuam ocupando memória. Essa divergência demanda uma mensuração experimental direta dessas variáveis no domínio multimodal.
-    \item \textbf{Comportamento sob escassez de dados pareados:} Em muitos cenários clínicos, a quantidade de exames acompanhados de relatórios completos é limitada. Se houver viabilidade, será investigada a resposta das estratégias a reduções no volume de dados de treinamento.
+    \item \textbf{Exploração restrita de famílias PEFT no ALTA:} o estudo original adotou exclusivamente módulos adaptadores em ambos os codificadores e não investigou se a adaptação de baixo posto (LoRA)~\cite{hu2022lora} preserva a qualidade do alinhamento imagem-laudo com menor capacidade paramétrica e diferente estrutura de atualização.
+    \item \textbf{Dissociação entre contagem de parâmetros e custo computacional real:} a redução percentual de parâmetros treináveis não se traduz linearmente em menor pico de memória de vídeo (\textit{VRAM}) ou menor tempo por época, pois ativações intermediárias, atenção cruzada local, decodificador de reconstrução e adaptadores textuais permanecem ativos durante a retropropagação. A caracterização empírica conjunta de parâmetros, VRAM, tempo e GPU-horas no ALTA permanece ausente.
+    \item \textbf{Assimetria estrutural entre atenção e MLP:} os adaptadores visuais do ALTA atuam tanto na subcamada de atenção quanto na subcamada MLP (\textit{Feed-Forward Network}). Avaliar LoRA apenas na atenção sem controlar a extensão ao bloco MLP confunde o efeito da família PEFT com o efeito da localização e da capacidade paramétrica.
 \end{enumerate}
 
-\subsection{Pergunta de Pesquisa e Hipóteses}
-Com base no contexto apresentado, a pesquisa é orientada pela seguinte pergunta:
+\subsection{Pergunta de Pesquisa, Hipóteses e Fundamentação}
+\label{subsec:hipoteses}
+
+A partir do problema delimitado, a pesquisa é orientada pela seguinte pergunta científica:
 
 \begin{quote}
-\textit{Em que medida LoRA visual reduz o custo de adaptação em relação aos adaptadores visuais do ALTA, mantendo níveis comparáveis de recuperação imagem-laudo sob a mesma política textual?}
+\textit{Em que medida a substituição controlada dos adaptadores visuais do ALTA por LoRA altera o custo computacional de adaptação e preserva a qualidade da recuperação cruzada imagem-laudo em radiografias de tórax, sob a mesma política textual e mesma inicialização pré-treinada?}
 \end{quote}
 
-A partir dessa questão, a pesquisa estabelece três hipóteses de trabalho:
-
+Com base nessa pergunta, três hipóteses de trabalho foram formuladas:
 \begin{itemize}
-    \item \textbf{Hipótese 1 ($H_1$):} LoRA visual reduz a quantidade de parâmetros atualizados em relação ao ajuste visual. Tempo e pico de memória serão medidos separadamente.
-    \item \textbf{Hipótese 2 ($H_2$):} LoRA visual com rank 8 não é inferior ao ALTA original em $\text{Recall}@5$ imagem-texto por estudo, sob margem preliminar de 3 pontos percentuais, sujeita à aprovação antes do teste.
-    \item \textbf{Questão complementar ($H_3$):} Como o desempenho relativo varia com a quantidade de pares disponíveis? Esse eixo é exploratório e depende de viabilidade.
+    \item \textbf{Hipótese 1 ($H_1$ -- Eficiência Paramétrica e Custo Computacional):} a estratégia LoRA visual (E3) reduz substancialmente o volume de parâmetros treináveis no codificador visual em comparação ao ajuste visual denso (E1) e aos adaptadores visuais originais do ALTA (E2). Entretanto, os ganhos efetivos de pico de VRAM e de tempo por época no modelo multimodal completo tendem a ser subproporcionais à redução de parâmetros devido aos custos compartilhados das ativações, do decodificador e do ramo textual, sendo quantificados diretamente em GPU.
+    \item \textbf{Hipótese 2 ($H_2$ -- Preservação do Alinhamento Multimodal):} a estratégia LoRA visual com posto $r=8$ apresenta desempenho não inferior ao ALTA original (E2) na métrica $\text{Recall}@5$ imagem-texto por estudo, segundo margem operacional preliminar de 3 pontos percentuais, sujeita à confirmação com o orientador antes da avaliação no conjunto de teste.
+    \item \textbf{Hipótese 3 ($H_3$ -- Papel do Bloco MLP e Sensibilidade ao Volume de Dados):} a extensão do LoRA às projeções lineares do bloco MLP visual (\texttt{attn+mlp}) reduz eventual lacuna de capacidade frente aos adaptadores duplos do ALTA; adicionalmente, sob regimes de escassez controlada de pares imagem-laudo (eixo exploratório), estratégias PEFT tendem a degradar menos que o ajuste visual denso.
 \end{itemize}
+
+A expectativa formulada em $H_1$--$H_3$ fundamenta-se em três evidências convergentes da literatura: (i) a hipótese de dimensão intrínseca reduzida demonstrada por Hu et al.~\cite{hu2022lora}, segundo a qual adaptações de modelos pré-treinados concentram-se em subespaços de posto baixo; (ii) os resultados empíricos de Dutt et al.~\cite{pmlr2024peftmedical} e Lian et al.~\cite{lian2024peft}, que reportaram desempenho competitivo ou superior de LoRA em modelos visuais radiológicos pré-treinados por MRM, sobretudo com menos dados; e (iii) a equivalência funcional na inicialização entre adaptadores residuais inicializados em zero e atualizações LoRA com matriz $B=0$, o que garante ponto de partida idêntico para todas as estratégias comparadas.
+
+\subsection{Contribuições Esperadas}
+\label{subsec:contribuicoes}
+
+Ao concluir a investigação proposta, as seguintes contribuições científicas e metodológicas são esperadas:
+\begin{enumerate}
+    \item \textbf{Comparação experimental controlada no ALTA:} avaliação empírica rigorosa entre ajuste visual denso (E1), adaptadores originais (E2) e LoRA visual (E3), controlando pesos iniciais, divisões por paciente, sementes aleatórias, política textual e orçamento de treinamento.
+    \item \textbf{Estudo de ablação sobre posto e localização do LoRA:} quantificação isolada do impacto do posto ($r \in \{4, 8, 16\}$) e da inclusão das camadas MLP visuais (\texttt{attn} versus \texttt{attn+mlp}) para separar o efeito da família PEFT do efeito de capacidade e posição arquitetural.
+    \item \textbf{Caracterização realista de eficiência em GPU:} levantamento conjunto de parâmetros treináveis, pico de VRAM alocada, vazão, tempo por época e GPU-horas, distinguindo ganhos paramétricos teóricos de economia real de recursos no treinamento multimodal.
+    \item \textbf{Protocolo reprodutível com controle estrito de vazamento:} disponibilização de pipeline auditável com validação independente de pacientes, estudos e precedência temporal, registro criptográfico de proveniência e análise estatística pareada por paciente.
+\end{enumerate}

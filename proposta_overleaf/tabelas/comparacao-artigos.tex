@@ -1,28 +1,30 @@
 \begin{table}[htbp]
 \centering
-\caption{Matriz Bibliográfica Comparativa do Estado da Arte.}
+\caption{Matriz bibliográfica comparativa do estado da arte.}
 \label{tab:literatura_comparada}
 \scriptsize
 \renewcommand{\arraystretch}{1.25}
-\begin{tabularx}{\textwidth}{p{2.3cm}p{2.0cm}p{2.3cm}p{2.5cm}p{2.5cm}X}
+\begin{tabularx}{\textwidth}{p{2.3cm}p{2.0cm}p{2.2cm}p{2.5cm}p{2.4cm}X}
 \toprule
 \textbf{Trabalho / Ano} & \textbf{Codificador Visual} & \textbf{Codificador Textual} & \textbf{Estratégia de Treino} & \textbf{Base de Dados} & \textbf{Principais Limitações} \\
 \midrule
-\textbf{ConVIRT} (2020)~\cite{zhang2020convirt} & ResNet-50 & ClinicalBERT & Full Fine-Tuning & MIMIC-CXR / CheXpert & Custo total de treino; representação puramente global; CNN rígida. \\
+\textbf{ConVIRT} (2022)~\cite{zhang2020convirt} & ResNet-50 & ClinicalBERT & Ajuste completo & MIMIC-CXR / CheXpert & Custo total de treino; representação puramente global; CNN rígida. \\
 \addlinespace
-\textbf{GLoRIA} (2021)~\cite{huang2021gloria} & ResNet-50 / ViT & BioClinicalBERT & Full Fine-Tuning & MIMIC-CXR & Matriz de atenção cruzada local custosa; atualiza todos os pesos. \\
+\textbf{GLoRIA} (2021)~\cite{huang2021gloria} & ResNet-50 / ViT & BioClinicalBERT & Ajuste completo & MIMIC-CXR & Atenção cruzada local custosa; atualiza todos os pesos. \\
 \addlinespace
-\textbf{MedCLIP} (2022)~\cite{wang2022medclip} & ResNet-50 / Swin-T & BioMedBERT & Desacoplamento Semântico & MIMIC-CXR / CheXpert & Dependência de ontologias e perda da linguagem clínica livre. \\
+\textbf{MedCLIP} (2022)~\cite{wang2022medclip} & ResNet-50 / Swin-T & BioMedBERT & Desacoplamento semântico & MIMIC-CXR / CheXpert & Dependência de ontologias e perda de nuances do texto clínico livre. \\
+\addlinespace
+\textbf{BioMedCLIP} (2023)~\cite{zhang2023biomedclip} & ViT-B/16 & PubMedBERT & Pré-treino contrastivo em escala & PMC-15M & Escala inacessível para reprodução acadêmica; sem modelagem longitudinal. \\
 \addlinespace
 \textbf{PEFT Med} (2024)~\cite{pmlr2024peftmedical} & CNN / ViT & Texto para geração & 17 técnicas PEFT & 6 bases médicas & Classificação e geração texto-imagem; não avalia recuperação radiografia-laudo. \\
 \addlinespace
-\textbf{Lian et al.} (2024)~\cite{lian2024peft} & MRM / MAE & --- & LoRA vs. ajuste completo & NIH / CheXpert / RSNA & Classificação visual, sem recuperação imagem-laudo. \\
+\textbf{Lian et al.} (2024)~\cite{lian2024peft} & MRM / MAE & --- & LoRA vs. ajuste completo & NIH / CheXpert / RSNA & Classificação visual unimodal, sem recuperação imagem-laudo. \\
 \addlinespace
-\textbf{ACE-LoRA} (2026)~\cite{aydin2026acelora} & BiomedCLIP & BiomedCLIP & LoRA e grafo contextual & MIMIC-CXR / bases externas & Arquitetura e tarefas distintas do ALTA. \\
+\textbf{ACE-LoRA} (2026)~\cite{aydin2026acelora} & BiomedCLIP & BiomedCLIP & LoRA e grafo contextual & MIMIC-CXR / bases externas & Arquitetura e tarefas \textit{zero-shot} distintas do ALTA. \\
 \addlinespace
-\textbf{ALTA} (2025)~\cite{lian2025alta} & ViT-B (MRM) & CXR-BERT & Adapters visuais e textuais & MIMIC-CXR / CheXpert & Não compara LoRA na arquitetura. \\
+\textbf{ALTA} (2025)~\cite{lian2025alta} & ViT-B (MRM) & CXR-BERT & Adaptadores visuais e textuais & MIMIC-CXR / CheXpert / RSNA & Restrito a adaptadores fixos; não compara LoRA na arquitetura. \\
 \addlinespace
-\textbf{Nossa Proposta} (2026) & ViT (MRM / ALTA) & CXR-BERT & Comparação: Adapters vs. LoRA vs. Full FT & MIMIC-CXR / CheXpert / RSNA & Delimitado a radiografias de tórax e tarefa de recuperação multimodal. \\
+\textbf{Esta Proposta} (2026) & ViT-B (MRM / ALTA) & CXR-BERT & Ajuste visual vs. Adapters vs. LoRA (\texttt{attn} e \texttt{attn+mlp}) & MIMIC-CXR (principal); CheXpert / RSNA (complementares) & Delimitada a radiografias de tórax e recuperação multimodal. \\
 \bottomrule
 \end{tabularx}
 \end{table}

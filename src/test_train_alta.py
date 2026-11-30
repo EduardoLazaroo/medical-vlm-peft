@@ -10,7 +10,8 @@ import pandas as pd
 
 from src.test_alta_experiments import TinyALTA
 from src.train_alta import (
-    _load_mrm_checkpoint, collate_alta_examples, normalize_optional_views, train_one_epoch,
+    _load_mrm_checkpoint, collate_alta_examples, normalize_optional_views,
+    resolve_learning_rate, train_one_epoch,
 )
 
 
@@ -86,6 +87,12 @@ class ALTAOuterLoopTests(unittest.TestCase):
             torch.save({"model": state}, checkpoint)
             with self.assertRaisesRegex(ValueError, "required backbone tensors"):
                 _load_mrm_checkpoint(TinyALTA(), checkpoint)
+
+    def test_resolve_learning_rate_scales_blr_or_uses_explicit_lr(self):
+        self.assertAlmostEqual(resolve_learning_rate(None, 1.5e-4, 24, 4), 5.625e-5, places=12)
+        self.assertAlmostEqual(resolve_learning_rate(3e-4, 1.5e-4, 2, 1), 3e-4, places=12)
+        with self.assertRaisesRegex(ValueError, "finite and positive"):
+            resolve_learning_rate(-1e-4, 1.5e-4, 2, 1)
 
 
 if __name__ == "__main__":

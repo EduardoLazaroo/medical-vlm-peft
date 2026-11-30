@@ -53,6 +53,41 @@ class CompareALTATests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "same patient-study"):
                 compare_rank_files(references, candidates, margin_pp=3, repetitions=1000)
 
+    def test_allow_strategy_lr_flag_and_per_seed_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            references, candidates = [], []
+            for seed in (42, 123, 456):
+                queries = [
+                    {"patient_id": "p1", "study_id": "s1", "i2t_rank": 1, "t2i_rank": 1},
+                    {"patient_id": "p2", "study_id": "s2", "i2t_rank": 2, "t2i_rank": 2},
+                ]
+                for strategy, lr, scope, paths in (
+                    ("alta", 5.625e-5, "attn", references),
+                    ("visual_lora", 3.0e-4, "attn_mlp", candidates),
+                ):
+                    path = root / f"{strategy}-{seed}.json"
+                    path.write_text(json.dumps({
+                        "seed": seed, "strategy": strategy, "split": "test", "queries": queries,
+                        "rank": 0 if strategy == "alta" else 8,
+                        "lora_scope": scope,
+                        "provenance": {
+                            "mrm_sha256": "m", "cxrbert_sha256": "b",
+                            "image_index_sha256": "i", "split_sha256": {"test": "t"},
+                            "training_code_sha256": "c",
+                        },
+                        "evaluation_code_sha256": "e",
+                        "training_protocol": {"batch_size": 16, "lr": lr, "epochs": 30},
+                    }), encoding="utf-8")
+                    paths.append(path)
+            with self.assertRaisesRegex(ValueError, "training protocol"):
+                compare_rank_files(references, candidates, margin_pp=3, repetitions=1000)
+            result = compare_rank_files(
+                references, candidates, margin_pp=3, repetitions=1000, allow_strategy_lr=True
+            )
+            self.assertEqual(result["candidate_lora_scope"], "attn_mlp")
+            self.assertEqual(set(result["per_seed"]), {"42", "123", "456"})
+
     def test_input_fingerprints_change_with_content(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

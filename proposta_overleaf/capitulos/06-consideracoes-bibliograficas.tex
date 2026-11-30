@@ -1,12 +1,13 @@
-\section{Considerações sobre o Levantamento Bibliográfico}
-\label{sec:consideracoes_bibliograficas}
+\subsection{Considerações sobre o Levantamento Bibliográfico}
+\label{subsec:consideracoes_bibliograficas}
 
-A síntese dos trabalhos analisados aponta para três aspectos centrais que fundamentam a realização deste estudo:
+A síntese dos trabalhos revisados evidencia quatro observações principais que orientam o delineamento desta pesquisa:
 
 \begin{enumerate}
-    \item \textbf{Aplicação de PEFT em modelos multimodais médicos:} A comparação entre famílias de PEFT para alinhamento imagem-laudo motiva o estudo, mas a revisão deve ser ampliada antes de se afirmar uma lacuna inédita.
-    \item \textbf{Impacto estrutural de Adapters versus LoRA:} Adaptadores acrescentam operações ao grafo de computação. A atualização LoRA~\cite{hu2022lora} pode ser fundida aos pesos antes da inferência, mas o efeito efetivo na latência depende de medições; o foco principal deste projeto é o custo de treinamento.
-    \item \textbf{Controle de variáveis experimentais:} Os pesos compartilhados, a política textual, as divisões por paciente e o orçamento de otimização devem permanecer comparáveis. A capacidade e o número de parâmetros diferem entre técnicas e precisam ser apresentados como parte da análise.
+    \item \textbf{Lacuna na comparação controlada de PEFT para recuperação multimodal no ALTA:} estudos anteriores demonstraram ganhos de PEFT em classificação visual sobre MRM~\cite{lian2024peft}, em benchmarks médicos de classificação e geração~\cite{pmlr2024peftmedical} e em adaptação de BiomedCLIP para tarefas \textit{zero-shot}~\cite{aydin2026acelora}. Contudo, uma comparação controlada entre adaptadores originais e LoRA visual dentro do arcabouço multimodal ALTA, voltada à recuperação cruzada imagem-laudo por estudo, permanece aberta como oportunidade de investigação empírica.
+    \item \textbf{Necessidade de isolar localização e capacidade paramétrica:} os adaptadores visuais do ALTA modificam tanto a atenção quanto o bloco MLP, enquanto aplicações usuais de LoRA concentram-se apenas nas projeções de atenção. Avaliar ambas as configurações (\texttt{attn} e \texttt{attn+mlp}) e múltiplos postos ($r \in \{4, 8, 16\}$) é essencial para atribuir eventuais diferenças à família de parametrização e não apenas à capacidade ou à posição das camadas adaptadas.
+    \item \textbf{Divergência entre eficiência paramétrica e custo efetivo em GPU:} a literatura frequentemente reporta apenas a fração de parâmetros treináveis como indicador de eficiência. Em arquiteturas multimodais com quatro vistas, decodificador de reconstrução e perda contrastiva local, o pico real de VRAM e o tempo por época precisam ser medidos diretamente no ciclo de treinamento.
+    \item \textbf{Rigor no controle de vazamento e calibração experimental:} o uso do MIMIC-CXR exige divisão estrita por paciente, verificação da precedência temporal de exames prévios, auditoria da sobreposição com o pré-treinamento dos pesos MRM/CXR-BERT e ajuste justo da taxa de aprendizado na validação para cada família de adaptação.
 \end{enumerate}
 
-Dessa forma, o projeto se posiciona não como uma replicação direta de resultados prévios, mas como uma investigação experimental controlada orientada a caracterizar empiricamente o compromisso entre custo computacional e qualidade do alinhamento multimodal em radiografia.
+Dessa forma, esta proposta posiciona-se como uma investigação experimental controlada voltada à caracterização empírica rigorosa do compromisso entre custo computacional real e qualidade do alinhamento multimodal em radiografia de tórax, oferecendo evidências reproduzíveis para a seleção de estratégias PEFT no domínio clínico.

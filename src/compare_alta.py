@@ -18,21 +18,24 @@ def _read_rank_files(paths: List[Path]):
     provenance = None
     protocol = None
     rank = None
+    lora_scope = None
     evaluation_code = None
     for path in paths:
         data = json.loads(path.read_text(encoding="utf-8"))
         seed = data.get("seed")
         if isinstance(seed, bool) or not isinstance(seed, int) or seed in records:
             raise ValueError("Each private rank file must have a unique integer seed")
+        current_scope = data.get("lora_scope", "attn")
         if strategy is None:
             strategy, split = data.get("strategy"), data.get("split")
             provenance, protocol = data.get("provenance"), data.get("training_protocol")
             rank = data.get("rank")
+            lora_scope = current_scope
             evaluation_code = data.get("evaluation_code_sha256")
         if data.get("strategy") != strategy or data.get("split") != split:
             raise ValueError("Each group must use one strategy and one split")
-        if data.get("rank") != rank:
-            raise ValueError("LoRA rank must be consistent across seeds")
+        if data.get("rank") != rank or current_scope != lora_scope:
+            raise ValueError("LoRA rank and scope must be consistent across seeds")
         if data.get("provenance") != provenance or data.get("training_protocol") != protocol:
             raise ValueError("Runs in each group must share input provenance and training protocol")
         if data.get("evaluation_code_sha256") != evaluation_code:
@@ -56,6 +59,7 @@ def _read_rank_files(paths: List[Path]):
     if (
         not isinstance(strategy, str) or split not in {"valid", "test"}
         or isinstance(rank, bool) or not isinstance(rank, int) or rank < 0
+        or lora_scope not in {"attn", "attn_mlp"}
         or not isinstance(provenance, dict) or not isinstance(protocol, dict)
         or not isinstance(evaluation_code, str) or not evaluation_code
         or not all(key in provenance for key in (
@@ -64,7 +68,16 @@ def _read_rank_files(paths: List[Path]):
         ))
     ):
         raise ValueError("Private rank files must declare strategy, split, provenance and protocol")
-    return records, strategy, split, rank, provenance, protocol, evaluation_code
+    return records, strategy, split, rank, lora_scope, provenance, protocol, evaluation_code
+
+
+def _protocols_match(reference_protocol: Dict, candidate_protocol: Dict, allow_strategy_lr: bool) -> bool:
+    if not allow_strategy_lr:
+        return reference_protocol == candidate_protocol
+    lr_keys = {"lr", "blr", "min_lr"}
+    ref_filtered = {k: v for k, v in reference_protocol.items() if k not in lr_keys}
+    cand_filtered = {k: v for k, v in candidate_protocol.items() if k not in lr_keys}
+    return ref_filtered == cand_filtered
 
 
 def compare_rank_files(
@@ -75,19 +88,28 @@ def compare_rank_files(
     direction: str = "i2t",
     repetitions: int = 10000,
     seed: int = 42,
+    allow_strategy_lr: bool = False,
 ) -> Dict[str, object]:
     """Compare matched seeds and patient-study queries; IDs are not returned."""
     if not math.isfinite(margin_pp) or margin_pp <= 0:
         raise ValueError("margin_pp must be finite and positive")
     if direction not in {"i2t", "t2i"}:
         raise ValueError("direction must be i2t or t2i")
-    reference, reference_strategy, reference_split, reference_rank, reference_provenance, reference_protocol, reference_evaluation = _read_rank_files(reference_paths)
-    candidate, candidate_strategy, candidate_split, candidate_rank, candidate_provenance, candidate_protocol, candidate_evaluation = _read_rank_files(candidate_paths)
+    (
+        reference, reference_strategy, reference_split, reference_rank,
+        reference_scope, reference_provenance, reference_protocol, reference_evaluation,
+    ) = _read_rank_files(reference_paths)
+    (
+        candidate, candidate_strategy, candidate_split, candidate_rank,
+        candidate_scope, candidate_provenance, candidate_protocol, candidate_evaluation,
+    ) = _read_rank_files(candidate_paths)
     if len(reference) < 3 or set(reference) != set(candidate):
         raise ValueError("At least three matched seeds are required")
     if reference_split != candidate_split:
         raise ValueError("Reference and candidate must use the same split")
-    if reference_provenance != candidate_provenance or reference_protocol != candidate_protocol:
+    if reference_provenance != candidate_provenance or not _protocols_match(
+        reference_protocol, candidate_protocol, allow_strategy_lr
+    ):
         raise ValueError("Reference and candidate must share input provenance and training protocol")
     if reference_evaluation != candidate_evaluation:
         raise ValueError("Reference and candidate must use the same evaluation code")
@@ -105,11 +127,23 @@ def compare_rank_files(
         reference_ranks, candidate_ranks, patients, k=k,
         repetitions=repetitions, seed=seed,
     )
+    per_seed = {
+        str(s): {
+            "reference_recall_pct": float(np.mean(reference_ranks[idx] <= k) * 100.0),
+            "candidate_recall_pct": float(np.mean(candidate_ranks[idx] <= k) * 100.0),
+            "difference_pp": float(
+                (np.mean(candidate_ranks[idx] <= k) - np.mean(reference_ranks[idx] <= k)) * 100.0
+            ),
+        }
+        for idx, s in enumerate(seeds)
+    }
     return {
         "reference_strategy": reference_strategy,
         "candidate_strategy": candidate_strategy,
         "reference_rank": reference_rank,
         "candidate_rank": candidate_rank,
+        "reference_lora_scope": reference_scope if reference_strategy == "visual_lora" else None,
+        "candidate_lora_scope": candidate_scope if candidate_strategy == "visual_lora" else None,
         "split": reference_split,
         "direction": direction,
         "k": k,
@@ -117,6 +151,7 @@ def compare_rank_files(
         "seeds": seeds,
         "patients": len(set(patients)),
         "queries": len(queries),
+        "per_seed": per_seed,
         "bootstrap": bootstrap,
         "noninferior": (
             bootstrap["one_sided_lower_pp"] > -margin_pp if reference_split == "test" else None
@@ -138,6 +173,10 @@ def main():
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--repetitions", type=int, default=10000)
     parser.add_argument("--bootstrap-seed", type=int, default=42)
+    parser.add_argument(
+        "--allow-strategy-lr", action="store_true",
+        help="Allow strategy-specific learning rates tuned on validation while enforcing all other protocol fields",
+    )
     args = parser.parse_args()
     project = Path(__file__).resolve().parents[1]
     output = args.output.expanduser().resolve()
@@ -146,6 +185,7 @@ def main():
     result = compare_rank_files(
         args.reference, args.candidate, args.margin_pp, args.k,
         args.direction, args.repetitions, args.bootstrap_seed,
+        allow_strategy_lr=args.allow_strategy_lr,
     )
     with output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
