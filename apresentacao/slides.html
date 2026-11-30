@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Proposta de Pesquisa — Adaptação Eficiente de VLMs em Radiografia de Tórax</title>
+<style>
+  @page {
+    size: 1280px 720px;
+    margin: 0;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  :root {
+    --navy: #0F2537;
+    --navy-mid: #1B3A57;
+    --teal: #0D7C7B;
+    --teal-light: #E6F4F3;
+    --blue-accent: #2563EB;
+    --blue-light: #EFF6FF;
+    --amber: #B45309;
+    --amber-light: #FEF3C7;
+    --red-muted: #991B1B;
+    --red-light: #FEE2E2;
+    --green: #166534;
+    --green-light: #DCFCE7;
+    --slate-900: #0F172A;
+    --slate-700: #334155;
+    --slate-600: #475569;
+    --slate-500: #64748B;
+    --slate-200: #E2E8F0;
+    --slate-100: #F1F5F9;
+    --bg: #F8FAFC;
+    --white: #FFFFFF;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #1E293B;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    color: var(--slate-900);
+    line-height: 1.4;
+  }
+
+  .slide {
+    width: 1280px;
+    height: 720px;
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .slide:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  /* Cover slide */
+  .slide-cover {
+    background: linear-gradient(135deg, #0B1D2C 0%, #14324B 55%, #0D565C 100%);
+    color: var(--white);
+    padding: 58px 72px;
+    justify-content: space-between;
+  }
+
+  .cover-grid-bg {
+    position: absolute;
+    inset: 0;
+    opacity: 0.08;
+    background-image:
+      linear-gradient(to right, #ffffff 1px, transparent 1px),
+      linear-gradient(to bottom, #ffffff 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+  }
+
+  .cover-accent-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 14px;
+    height: 100%;
+    background: linear-gradient(180deg, #2DD4BF 0%, #0D7C7B 50%, #38BDF8 100%);
+  }
+
+  .cover-tag {
+    display: inline-block;
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: rgba(45, 212, 191, 0.16);
+    border: 1px solid rgba(45, 212, 191, 0.45);
+    color: #99F6E4;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+  }
+
+  .cover-title {
+    font-size: 42px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.6px;
+    margin: 22px 0 18px 0;
+    max-width: 1020px;
+  }
+
+  .cover-subtitle {
+    font-size: 21px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: #CBD5E1;
+    max-width: 940px;
+    margin: 0;
+  }
+
+  .cover-pills {
+    display: flex;
+    gap: 12px;
+    margin-top: 28px;
+    flex-wrap: wrap;
+  }
+
+  .cover-pill {
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #E2E8F0;
+    font-weight: 500;
+  }
+
+  .cover-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    padding-top: 22px;
+    z-index: 2;
+  }
+
+  .cover-author {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--white);
+  }
+
+  .cover-meta {
+    font-size: 14px;
+    color: #94A3B8;
+    margin-top: 4px;
+  }
+
+  .cover-date {
+    text-align: right;
+    font-size: 15px;
+    color: #99F6E4;
+    font-weight: 600;
+  }
+
+  /* Standard slide header & footer */
+  .slide-header {
+    background: var(--white);
+    border-bottom: 1px solid var(--slate-200);
+    padding: 20px 48px 16px 48px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    position: relative;
+  }
+
+  .slide-header::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: linear-gradient(90deg, var(--navy) 0%, var(--teal) 70%, #38BDF8 100%);
+  }
+
+  .section-kicker {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 4px;
+  }
+
+  .slide-title {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--navy);
+    margin: 0;
+    letter-spacing: -0.3px;
+  }
+
+  .slide-badge {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--slate-600);
+    background: var(--slate-100);
+    border: 1px solid var(--slate-200);
+    padding: 5px 12px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .slide-body {
+    flex: 1;
+    padding: 22px 48px 16px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow: hidden;
+  }
+
+  .slide-footer {
+    height: 36px;
+    padding: 0 48px;
+    border-top: 1px solid var(--slate-200);
+    background: var(--white);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    color: var(--slate-500);
+  }
+
+  .slide-num {
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  /* Layouts & Components */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .grid-2-wide {
+    display: grid;
+    grid-template-columns: 1.25fr 0.95fr;
+    gap: 18px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .grid-2-narrow {
+    display: grid;
+    grid-template-columns: 0.92fr 1.28fr;
+    gap: 18px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+
+  .card {
+    background: var(--white);
+    border: 1px solid var(--slate-200);
+    border-radius: 10px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .card-navy {
+    background: var(--navy);
+    color: var(--white);
+    border: none;
+    border-radius: 10px;
+    padding: 16px 20px;
+  }
+
+  .card-teal {
+    background: var(--teal-light);
+    border: 1px solid #99F6E4;
+    border-left: 4px solid var(--teal);
+    border-radius: 8px;
+    padding: 13px 16px;
+  }
+
+  .card-amber {
+    background: var(--amber-light);
+    border: 1px solid #FDE68A;
+    border-left: 4px solid var(--amber);
+    border-radius: 8px;
+    padding: 12px 15px;
+  }
+
+  .card-blue {
+    background: var(--blue-light);
+    border: 1px solid #BFDBFE;
+    border-left: 4px solid var(--blue-accent);
+    border-radius: 8px;
+    padding: 12px 15px;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--navy);
+    margin: 0 0 8px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-navy .card-title {
+    color: #99F6E4;
+  }
+
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .tag-teal { background: var(--teal-light); color: var(--teal); }
+  .tag-navy { background: #E2E8F0; color: var(--navy); }
+  .tag-green { background: var(--green-light); color: var(--green); }
+  .tag-red { background: var(--red-light); color: var(--red-muted); }
+  .tag-amber { background: var(--amber-light); color: var(--amber); }
+  .tag-blue { background: var(--blue-light); color: var(--blue-accent); }
+
+  ul.clean {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13.5px;
+    color: var(--slate-700);
+  }
+
+  ul.clean li {
+    margin-bottom: 6px;
+  }
+
+  ul.clean li:last-child {
+    margin-bottom: 0;
+  }
+
+  ul.compact li {
+    margin-bottom: 4px;
+    font-size: 12.8px;
+  }
+
+  strong {
+    color: var(--slate-900);
+  }
+
+  .card-navy strong {
+    color: var(--white);
+  }
+
+  code {
+    font-family: "SF Mono", Menlo, Monaco, monospace;
+    font-size: 0.88em;
+    background: var(--slate-100);
+    color: var(--navy-mid);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* Tables */
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    background: var(--white);
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--slate-200);
+  }
+
+  table.data-table th {
+    background: var(--navy);
+    color: var(--white);
+    text-align: left;
+    padding: 7px 10px;
+    font-weight: 700;
+    font-size: 11.5px;
+  }
+
+  table.data-table td {
+    padding: 6.5px 10px;
+    border-bottom: 1px solid var(--slate-200);
+    color: var(--slate-700);
+    vertical-align: top;
+  }
+
+  table.data-table tr:nth-child(even) td {
+    background: #F8FAFC;
+  }
+
+  table.data-table tr.highlight td {
+    background: #E6F4F3;
+    color: var(--navy);
+    font-weight: 600;
+  }
+
+  .formula-box {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 16px;
+    background: var(--slate-100);
+    border: 1px solid var(--slate-200);
+    border-radius: 6px;
+    padding: 8px 12px;
+    text-align: center;
+    color: var(--navy);
+    margin: 8px 0;
+  }
+
+  .num-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--teal);
+    color: var(--white);
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .step-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin-bottom: 9px;
+    font-size: 13px;
+    color: var(--slate-700);
+  }
+
+  .step-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .figure-frame {
+    background: var(--white);
+    border: 1px solid var(--slate-200);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+  }
+
+  .figure-frame img {
+    max-width: 100%;
+    max-height: 455px;
+    object-fit: contain;
+    border-radius: 4px;
+  }
+
+  .figure-caption {
+    font-size: 11.5px;
+    color: var(--slate-500);
+    margin-top: 8px;
+    text-align: center;
+  }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .kpi {
+    background: var(--white);
+    border: 1px solid var(--slate-200);
+    border-top: 3px solid var(--teal);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+
+  .kpi-value {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--navy);
+  }
+
+  .kpi-label {
+    font-size: 11.5px;
+    color: var(--slate-600);
+    margin-top: 2px;
+  }
+
+  .timeline-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+  }
+
+  .tl-card {
+    background: var(--white);
+    border: 1px solid var(--slate-200);
+    border-top: 4px solid var(--slate-500);
+    border-radius: 8px;
+    padding: 12px 13px;
+  }
+
+  .tl-card.done { border-top-color: var(--teal); }
+  .tl-card.milestone { border-top-color: var(--blue-accent); background: var(--blue-light); border-color: #BFDBFE; }
+  .tl-card.next { border-top-color: var(--amber); }
+
+  .tl-date {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--navy);
+    margin-bottom: 5px;
+  }
+
+  .tl-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--slate-900);
+    margin-bottom: 4px;
+  }
+
+  .tl-desc {
+    font-size: 11.8px;
+    color: var(--slate-600);
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== SLIDE 1: CAPA ==================== -->
+<section class="slide slide-cover">
+  <div class="cover-grid-bg"></div>
+  <div class="cover-accent-bar"></div>
+  <div style="z-index: 2;">
+    <span class="cover-tag">Proposta Inicial de Pesquisa · 1ª Etapa</span>
+    <h1 class="cover-title">Adaptação Eficiente de Modelos de Visão e Linguagem para Alinhamento Multimodal em Radiografias de Tórax</h1>
+    <p class="cover-subtitle">Investigação Experimental Controlada entre Módulos Adaptadores e Adaptação de Baixo Posto (LoRA) sobre a Arquitetura ALTA</p>
+    <div class="cover-pills">
+      <span class="cover-pill">Vision-Language Models (VLMs)</span>
+      <span class="cover-pill">Radiografia de Tórax</span>
+      <span class="cover-pill">PEFT · Adapters vs. LoRA</span>
+      <span class="cover-pill">Recuperação Cruzada Imagem–Laudo</span>
+      <span class="cover-pill">ALTA (IEEE TMI, 2025)</span>
+    </div>
+  </div>
+  <div class="cover-footer">
+    <div>
+      <div class="cover-author">Eduardo Lázaro</div>
+      <div class="cover-meta">Apresentação ao Orientador · Revisão de Escopo, Metodologia e Viabilidade</div>
+    </div>
+    <div class="cover-date">Dezembro de 2026</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 2: CONTEXTO E DELIMITAÇÃO ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">1. Contextualização e Delimitação do Tema</div>
+      <h2 class="slide-title">Alinhamento Multimodal em Radiografia Torácica: Desafio e Escopo</h2>
+    </div>
+    <span class="slide-badge">Tema Delimitado</span>
+  </header>
+  <div class="slide-body">
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title"><span class="num-circle">1</span> Granularidade Anatômica</div>
+        <p style="margin:0; font-size:13px; color:var(--slate-700);">Achados clínicos críticos (nódulos sutis, opacidades focais, infiltrados) ocupam frações pequenas da imagem e exigem sensibilidade visual fina (GLoRIA; MRM).</p>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="num-circle">2</span> Linguagem Clínica Densa</div>
+        <p style="margin:0; font-size:13px; color:var(--slate-700);">Laudos radiológicos contêm alta densidade de jargão técnico, expressões de negação e comparações evolutivas com exames prévios (CXR-BERT).</p>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="num-circle">3</span> Contexto Multi-Vista e Temporal</div>
+        <p style="margin:0; font-size:13px; color:var(--slate-700);">A rotina diagnóstica combina projeções frontal e lateral, além de estudos longitudinais anteriores, impondo alto custo ao ajuste denso integral (ALTA).</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="flex:1;">
+      <div class="card" style="border-top: 4px solid var(--teal);">
+        <div class="card-title"><span class="tag tag-green">No Escopo</span> Fronteiras da Investigação</div>
+        <ul class="clean">
+          <li><strong>Modalidade de imagem:</strong> exclusivamente <strong>radiografias de tórax</strong> pareadas aos respectivos relatórios clínicos textuais.</li>
+          <li><strong>Tarefa principal:</strong> <strong>recuperação cruzada multimodal</strong> (Imagem → Texto e Texto → Imagem) avaliada por estudo no MIMIC-CXR.</li>
+          <li><strong>Arquitetura controlada:</strong> modelo dual-encoder <strong>ALTA</strong> (ViT-B/MRM + CXR-BERT), variando apenas a estratégia de adaptação visual sob política textual comum.</li>
+          <li><strong>Critérios conjuntos:</strong> qualidade de recuperação (Recall@K, MedR) e custo real em GPU (parâmetros, VRAM, tempo por época e GPU-horas).</li>
+        </ul>
+      </div>
+      <div class="card" style="border-top: 4px solid var(--red-muted);">
+        <div class="card-title"><span class="tag tag-red">Fora do Escopo</span> Exclusões Explícitas</div>
+        <ul class="clean">
+          <li><strong>Pré-treinamento do zero:</strong> os pesos iniciais são herdados de checkpoints consolidados (MRM e CXR-BERT), sem treinar novos modelos fundacionais.</li>
+          <li><strong>Diagnóstico autônomo e geração de laudos:</strong> a geração livre de texto e o apoio clínico primário não integram o protocolo.</li>
+          <li><strong>Outras modalidades de imagem:</strong> tomografia computadorizada (TC), ressonância magnética (RM) e ultrassonografia foram excluídas.</li>
+          <li><strong>Promessa geral de aceleração na inferência:</strong> o foco primário é a <strong>eficiência de treinamento</strong>, pois adaptadores textuais permanecem ativos no ALTA.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Proposta de Pesquisa · Adaptação Eficiente de VLMs em Radiografia de Tórax</span>
+    <span class="slide-num">2 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 3: PROBLEMA E LACUNA ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">2. Motivação e Levantamento Bibliográfico</div>
+      <h2 class="slide-title">Problema de Pesquisa e Lacuna Frente ao Estado da Arte</h2>
+    </div>
+    <span class="slide-badge">Revisão Comparativa</span>
+  </header>
+  <div class="slide-body" style="gap:12px;">
+    <div class="grid-3">
+      <div class="card-teal">
+        <div style="font-size:13px; font-weight:700; color:var(--navy); margin-bottom:4px;">1. PEFT Restrito no ALTA</div>
+        <div style="font-size:12.2px; color:var(--slate-700);">O ALTA utiliza apenas <em>Bottleneck Adapters</em> e não investiga se LoRA preserva a recuperação imagem–laudo com menos parâmetros.</div>
+      </div>
+      <div class="card-teal">
+        <div style="font-size:13px; font-weight:700; color:var(--navy); margin-bottom:4px;">2. Parâmetros ≠ VRAM Real</div>
+        <div style="font-size:12.2px; color:var(--slate-700);">Ativações de 4 vistas, atenção local, decoder 448×448 e adaptadores textuais dominam a memória; ganhos precisam ser medidos em GPU.</div>
+      </div>
+      <div class="card-teal">
+        <div style="font-size:13px; font-weight:700; color:var(--navy); margin-bottom:4px;">3. Assimetria Atenção vs. MLP</div>
+        <div style="font-size:12.2px; color:var(--slate-700);">O ALTA adapta Atenção e MLP; testar LoRA apenas na atenção confunde família PEFT com localização e capacidade paramétrica.</div>
+      </div>
+    </div>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:15%;">Trabalho / Ano</th>
+          <th style="width:14%;">Visual</th>
+          <th style="width:13%;">Textual</th>
+          <th style="width:20%;">Estratégia</th>
+          <th style="width:15%;">Bases</th>
+          <th style="width:23%;">Limitação Principal</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>ConVIRT</strong> (2022)</td>
+          <td>ResNet-50</td>
+          <td>ClinicalBERT</td>
+          <td>Ajuste completo</td>
+          <td>MIMIC / CheXpert</td>
+          <td>Custo integral; apenas global; CNN rígida.</td>
+        </tr>
+        <tr>
+          <td><strong>GLoRIA</strong> (2021)</td>
+          <td>ResNet / ViT</td>
+          <td>BioClinicalBERT</td>
+          <td>Ajuste completo</td>
+          <td>MIMIC-CXR</td>
+          <td>Atenção local cara; todos os pesos treinados.</td>
+        </tr>
+        <tr>
+          <td><strong>BioMedCLIP</strong> (2023)</td>
+          <td>ViT-B/16</td>
+          <td>PubMedBERT</td>
+          <td>Pré-treino em escala</td>
+          <td>PMC-15M</td>
+          <td>Escala inacessível; sem modelagem longitudinal.</td>
+        </tr>
+        <tr>
+          <td><strong>Dutt et al.</strong> (MIDL 2024)</td>
+          <td>CNN / ViT</td>
+          <td>Geração texto</td>
+          <td>17 métodos PEFT</td>
+          <td>6 bases médicas</td>
+          <td>Sem recuperação cruzada radiografia–laudo.</td>
+        </tr>
+        <tr>
+          <td><strong>Lian et al.</strong> (2024)</td>
+          <td>MRM / MAE</td>
+          <td>—</td>
+          <td>LoRA vs. completo</td>
+          <td>NIH / CheXpert / RSNA</td>
+          <td>Classificação unimodal, sem alinhamento textual.</td>
+        </tr>
+        <tr>
+          <td><strong>ACE-LoRA</strong> (2026)</td>
+          <td>BiomedCLIP</td>
+          <td>BiomedCLIP</td>
+          <td>LoRA + grafo contextual</td>
+          <td>MIMIC / externas</td>
+          <td>Arquitetura e tarefas <em>zero-shot</em> distintas.</td>
+        </tr>
+        <tr>
+          <td><strong>ALTA</strong> (IEEE TMI 2025)</td>
+          <td>ViT-B (MRM)</td>
+          <td>CXR-BERT</td>
+          <td>Adapters visuais/textuais</td>
+          <td>MIMIC / CheXpert / RSNA</td>
+          <td>Restrito a adaptadores fixos; não avalia LoRA.</td>
+        </tr>
+        <tr class="highlight">
+          <td><strong>Esta Proposta</strong> (2026)</td>
+          <td>ViT-B (MRM)</td>
+          <td>CXR-BERT</td>
+          <td>Ajuste visual vs. Adapters vs. LoRA (<code>attn</code> e <code>attn+mlp</code>)</td>
+          <td>MIMIC (principal); CheXpert / RSNA</td>
+          <td>Comparação controlada no ALTA: recuperação por estudo + custo real em GPU.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <footer class="slide-footer">
+    <span>Considerações sobre o Levantamento: a lacuna concentra-se na avaliação controlada de LoRA (incluindo MLP) no ALTA com medição real de custo.</span>
+    <span class="slide-num">3 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 4: PERGUNTA E HIPÓTESES ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">3. Pergunta Científica e Hipóteses Fundamentadas</div>
+      <h2 class="slide-title">Questão Central, Hipóteses Testáveis e Base Teórica</h2>
+    </div>
+    <span class="slide-badge">Formulação Científica</span>
+  </header>
+  <div class="slide-body">
+    <div class="card-navy">
+      <div class="card-title" style="margin-bottom:6px;">Pergunta Científica Central</div>
+      <p style="margin:0; font-size:17px; line-height:1.45; color:#F8FAFC; font-style:italic;">
+        “Em que medida a substituição controlada dos adaptadores visuais do ALTA por LoRA altera o custo computacional de adaptação e preserva a qualidade da recuperação cruzada imagem–laudo em radiografias de tórax, sob a mesma política textual e mesma inicialização pré-treinada?”
+      </p>
+    </div>
+
+    <div class="grid-3" style="flex:1;">
+      <div class="card" style="border-top: 4px solid var(--navy);">
+        <div class="card-title"><span class="tag tag-navy">H1</span> Eficiência e Custo Real</div>
+        <p style="font-size:13px; color:var(--slate-700); margin:0 0 8px 0;">LoRA visual (E3) reduz fortemente os parâmetros ajustáveis no codificador visual frente a E1 e E2.</p>
+        <p style="font-size:12.5px; color:var(--slate-600); margin:0;"><strong>Expectativa realista:</strong> economias de VRAM e tempo por época no ALTA completo tendem a ser <strong>subproporcionais</strong> devido às ativações, decoder e ramo textual, exigindo medição direta em GPU.</p>
+      </div>
+
+      <div class="card" style="border-top: 4px solid var(--teal);">
+        <div class="card-title"><span class="tag tag-teal">H2 · Primária</span> Alinhamento Multimodal</div>
+        <p style="font-size:13px; color:var(--slate-700); margin:0 0 8px 0;">LoRA visual com posto <strong>r = 8</strong> não apresenta desempenho inferior ao ALTA original (E2) em <strong>Recall@5 imagem → texto por estudo</strong>.</p>
+        <div class="formula-box" style="font-size:14px; padding:6px;">LI<sub>95%</sub>(R@5<sub>E3</sub> − R@5<sub>E2</sub>) &gt; −3 p.p.</div>
+        <p style="font-size:11.8px; color:var(--slate-600); margin:0;">Margem operacional preliminar, a aprovar com o orientador antes do teste final.</p>
+      </div>
+
+      <div class="card" style="border-top: 4px solid var(--blue-accent);">
+        <div class="card-title"><span class="tag tag-blue">H3</span> Bloco MLP e Escala de Dados</div>
+        <p style="font-size:13px; color:var(--slate-700); margin:0 0 8px 0;">A extensão do LoRA ao bloco MLP visual (<code>attn+mlp</code>) reduz eventual lacuna de capacidade frente aos adaptadores duplos do ALTA.</p>
+        <p style="font-size:12.5px; color:var(--slate-600); margin:0;"><strong>Eixo exploratório (E4):</strong> sob menos pares de treino, estratégias PEFT tendem a degradar menos que o ajuste visual denso (E1).</p>
+      </div>
+    </div>
+
+    <div class="card-blue" style="display:flex; justify-content:space-between; gap:20px; align-items:center;">
+      <div style="font-size:12.5px; font-weight:700; color:var(--navy); white-space:nowrap;">Fundamentos das Hipóteses:</div>
+      <div style="font-size:12.2px; color:var(--slate-700);">
+        <strong>(i) Baixo posto intrínseco</strong> (Hu et al., 2022) ·
+        <strong>(ii) PEFT eficaz sobre MRM em radiografia</strong> (Dutt et al., MIDL 2024; Lian et al., 2024) ·
+        <strong>(iii) Inicialização nula equivalente</strong> (<code>D_fc2 = 0</code> nos adapters e <code>B = 0</code> no LoRA garantem estado inicial idêntico).
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Proposta de Pesquisa · Adaptação Eficiente de VLMs em Radiografia de Tórax</span>
+    <span class="slide-num">4 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 5: OBJETIVOS E CONTRIBUIÇÕES ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">4. Objetivos e Contribuições</div>
+      <h2 class="slide-title">Objetivos Científicos e Contribuições Esperadas</h2>
+    </div>
+    <span class="slide-badge">Direcionamento</span>
+  </header>
+  <div class="slide-body">
+    <div class="card-teal">
+      <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--teal); margin-bottom:3px;">Objetivo Geral</div>
+      <div style="font-size:14.5px; font-weight:600; color:var(--navy);">
+        Investigar, comparar e caracterizar experimentalmente o compromisso entre custo computacional de treinamento e qualidade de alinhamento multimodal de estratégias de adaptação visual (ajuste visual denso, adaptadores do ALTA e LoRA visual) em radiografias de tórax e relatórios clínicos.
+      </div>
+    </div>
+
+    <div class="grid-2-wide">
+      <div class="card">
+        <div class="card-title">Objetivos Específicos</div>
+        <div class="step-item"><span class="num-circle">1</span><div><strong>Mapeamento do ALTA:</strong> isolar pesos congelados e treináveis, fluxo multi-vista/temporal e as quatro perdas originais.</div></div>
+        <div class="step-item"><span class="num-circle">2</span><div><strong>Implementação PEFT controlada:</strong> injetar LoRA seletivo no codificador visual (<code>attn</code> e <code>attn+mlp</code>), preservando intacta a política textual do ALTA.</div></div>
+        <div class="step-item"><span class="num-circle">3</span><div><strong>Protocolo auditável:</strong> assegurar divisão por paciente, validação temporal, calibração justa de LR na validação e proveniência SHA-256.</div></div>
+        <div class="step-item"><span class="num-circle">4</span><div><strong>Execução e perfilamento em GPU:</strong> mensurar parâmetros treináveis, pico de VRAM CUDA, tempo por época, vazão e GPU-horas em E0–E3.</div></div>
+        <div class="step-item"><span class="num-circle">5</span><div><strong>Avaliação, ablações e generalização:</strong> medir Recall@K e MedR bidirecionais com <em>bootstrap</em> pareado, ablações de posto/MLP, bases externas (CheXpert/RSNA) e frações de dados (E4).</div></div>
+      </div>
+
+      <div class="card" style="background: #F1F5F9; border-color: #CBD5E1;">
+        <div class="card-title">Contribuições Esperadas</div>
+        <div class="card" style="margin-bottom:10px; padding:11px 14px;">
+          <div style="font-size:13px; font-weight:700; color:var(--teal);">1. Comparação Controlada no ALTA</div>
+          <div style="font-size:12.2px; color:var(--slate-700);">Avaliação direta entre ajuste visual denso, adapters originais e LoRA visual sob mesmos pesos, dados e política textual.</div>
+        </div>
+        <div class="card" style="margin-bottom:10px; padding:11px 14px;">
+          <div style="font-size:13px; font-weight:700; color:var(--teal);">2. Ablação de Posto e Bloco MLP</div>
+          <div style="font-size:12.2px; color:var(--slate-700);">Separação empírica entre o efeito da família PEFT, do posto (<em>r</em> ∈ {4, 8, 16}) e da adaptação das camadas MLP (<code>fc1/fc2</code>).</div>
+        </div>
+        <div class="card" style="margin-bottom:10px; padding:11px 14px;">
+          <div style="font-size:13px; font-weight:700; color:var(--teal);">3. Custo Real vs. Eficiência Paramétrica</div>
+          <div style="font-size:12.2px; color:var(--slate-700);">Quantificação real de VRAM, tempo e GPU-horas no ciclo multimodal completo com 4 vistas e 4 perdas.</div>
+        </div>
+        <div class="card" style="padding:11px 14px;">
+          <div style="font-size:13px; font-weight:700; color:var(--teal);">4. Pipeline Reprodutível Anti-Vazamento</div>
+          <div style="font-size:12.2px; color:var(--slate-700);">Validador temporal independente, proveniência criptográfica e análise estatística pareada por paciente.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Proposta de Pesquisa · Adaptação Eficiente de VLMs em Radiografia de Tórax</span>
+    <span class="slide-num">5 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 6: ARQUITETURA ALTA ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">5. Arquitetura de Referência</div>
+      <h2 class="slide-title">Anatomia Técnica do ALTA (Lian et al., IEEE TMI 2025)</h2>
+    </div>
+    <span class="slide-badge">ViT-B (MRM) + CXR-BERT</span>
+  </header>
+  <div class="slide-body">
+    <div class="grid-2-wide">
+      <div class="figure-frame">
+        <img src="../proposta_overleaf/figuras/overview.jpg" alt="Arquitetura ALTA">
+        <div class="figure-caption">Visão geral da arquitetura ALTA: codificador visual MRM com entradas multi-vista/temporais, adaptadores e quatro objetivos. Fonte: Lian et al. (2025).</div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card" style="padding:13px 16px;">
+          <div class="card-title">Codificadores e Entradas</div>
+          <ul class="clean compact">
+            <li><strong>Visual:</strong> ViT-B pré-treinado por <strong>MRM</strong> (12 blocos, dim 768, 12 cabeças), recebendo até 4 vistas (frontal/lateral × atual/anterior) com <code>view_embedding</code>, <code>temporal_embedding</code> e <code>missing_token</code>.</li>
+            <li><strong>Resolução:</strong> <code>224×224</code> no encoder e frontal em <code>448×448</code> como alvo de reconstrução MIM.</li>
+            <li><strong>Textual:</strong> <strong>BiomedVLP CXR-BERT</strong> especializado em radiografia, com adaptadores em atenção e MLP.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="padding:13px 16px;">
+          <div class="card-title">Quatro Funções de Perda (Peso Unitário no Código)</div>
+          <ul class="clean compact">
+            <li><strong>Contraste Global (InfoNCE):</strong> embeddings projetados em dimensão 128 normalizada em L2 com escala <code>exp(s)</code>.</li>
+            <li><strong>Contraste Local:</strong> atenção cruzada suave entre recortes visuais e tokens do laudo (estilo GLoRIA).</li>
+            <li><strong>MIM (75% máscara):</strong> reconstrução MSE dos pixels normalizados no decoder MAE.</li>
+            <li><strong>MLM Condicionado:</strong> reconstrução de tokens mascarados com adição da representação visual projetada.</li>
+          </ul>
+        </div>
+
+        <div class="card-amber" style="padding:10px 14px;">
+          <div style="font-size:12px; color:var(--slate-900);">
+            <strong>Política original (<code>mark_only_ALTA_as_trainable</code>):</strong> mantém treináveis adaptadores visuais e textuais, normalizações, cabeças de projeção, <code>decoder_embed/pred</code>, escalas de temperatura e <code>bert_encoder.cls.predictions</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Proposta de Pesquisa · Código original em alta_repo/ preservado intacto</span>
+    <span class="slide-num">6 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 7: ADAPTERS VS LORA ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">6. Formulação PEFT e Controle de Assimetria</div>
+      <h2 class="slide-title">Módulos Adaptadores (E2) versus LoRA Visual (E3 e E3-MLP)</h2>
+    </div>
+    <span class="slide-badge">Fundamentação Matemática</span>
+  </header>
+  <div class="slide-body">
+    <div class="grid-2">
+      <!-- Adapters Card -->
+      <div class="card" style="border-top:4px solid var(--navy); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div class="card-title"><span class="tag tag-navy">E2 · ALTA Original</span> Bottleneck Adapters</div>
+          <div class="formula-box">
+            &delta;(h) = &sigma;(h W<sub>down</sub>) W<sub>up</sub> &nbsp;|&nbsp; h<sub>out</sub> = h + MLP(LN(h)) + 0,5&middot;&delta;<sub>mlp</sub>(LN(h))
+          </div>
+          <svg viewBox="0 0 520 175" width="100%" style="margin:6px 0;">
+            <defs>
+              <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+              </marker>
+            </defs>
+            <!-- Frozen ViT Backbone -->
+            <rect x="14" y="16" width="150" height="58" rx="8" fill="#E2E8F0" stroke="#64748B" stroke-width="1.5"/>
+            <text x="89" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#0F2537">Self-Attention</text>
+            <text x="89" y="57" text-anchor="middle" font-size="10.5" fill="#475569">(Congelada)</text>
+
+            <line x1="164" y1="45" x2="196" y2="45" stroke="#475569" stroke-width="1.8" marker-end="url(#arr1)"/>
+
+            <rect x="200" y="16" width="142" height="58" rx="8" fill="#E6F4F3" stroke="#0D7C7B" stroke-width="2"/>
+            <text x="271" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#0D7C7B">attn_adapter</text>
+            <text x="271" y="57" text-anchor="middle" font-size="10.5" fill="#0F2537">768 → 192 → 768</text>
+
+            <rect x="14" y="98" width="150" height="58" rx="8" fill="#E2E8F0" stroke="#64748B" stroke-width="1.5"/>
+            <text x="89" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#0F2537">MLP (fc1 / fc2)</text>
+            <text x="89" y="139" text-anchor="middle" font-size="10.5" fill="#475569">(Congelada)</text>
+
+            <rect x="200" y="98" width="142" height="58" rx="8" fill="#E6F4F3" stroke="#0D7C7B" stroke-width="2"/>
+            <text x="271" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#0D7C7B">mlp_adapter</text>
+            <text x="271" y="139" text-anchor="middle" font-size="10.5" fill="#0F2537">Paralelo (× 0,5)</text>
+
+            <line x1="164" y1="127" x2="196" y2="127" stroke="#0D7C7B" stroke-width="1.6" stroke-dasharray="4 3"/>
+
+            <rect x="366" y="34" width="140" height="106" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="436" y="60" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F2537">Características</text>
+            <text x="436" y="82" text-anchor="middle" font-size="11" fill="#334155">• 2 blocos / camada</text>
+            <text x="436" y="100" text-anchor="middle" font-size="11" fill="#334155">• Não linear (GELU)</text>
+            <text x="436" y="118" text-anchor="middle" font-size="11" fill="#334155">• D_fc2 = 0 inicial</text>
+          </svg>
+        </div>
+        <ul class="clean compact">
+          <li><strong>Cobertura:</strong> atua tanto na atenção quanto no MLP dos 12 blocos visuais (~7,1M parâmetros nos adaptadores visuais).</li>
+          <li><strong>Grafo:</strong> introduz blocos sequenciais/paralelos adicionais não fundíveis aos pesos densos.</li>
+        </ul>
+      </div>
+
+      <!-- LoRA Card -->
+      <div class="card" style="border-top:4px solid var(--teal); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div class="card-title"><span class="tag tag-teal">E3 &amp; E3-MLP</span> Low-Rank Adaptation (LoRA)</div>
+          <div class="formula-box">
+            W = W<sub>0</sub> + &Delta;W = W<sub>0</sub> + (&alpha; / r) B A &nbsp;|&nbsp; &alpha; = 2r, &nbsp; B<sub>0</sub> = 0
+          </div>
+          <svg viewBox="0 0 520 175" width="100%" style="margin:6px 0;">
+            <rect x="14" y="16" width="166" height="58" rx="8" fill="#E2E8F0" stroke="#64748B" stroke-width="1.5"/>
+            <text x="97" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#0F2537">attn.qkv &amp; attn.proj</text>
+            <text x="97" y="57" text-anchor="middle" font-size="10.5" fill="#475569">W₀ Congelado</text>
+
+            <rect x="204" y="16" width="142" height="58" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+            <text x="275" y="39" text-anchor="middle" font-size="12" font-weight="700" fill="#2563EB">+ LoRA (E3)</text>
+            <text x="275" y="56" text-anchor="middle" font-size="10.5" fill="#0F2537">r ∈ {4, 8, 16}</text>
+
+            <rect x="14" y="98" width="166" height="58" rx="8" fill="#E2E8F0" stroke="#64748B" stroke-width="1.5"/>
+            <text x="97" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#0F2537">mlp.fc1 &amp; mlp.fc2</text>
+            <text x="97" y="139" text-anchor="middle" font-size="10.5" fill="#475569">W₀ Congelado</text>
+
+            <rect x="204" y="98" width="142" height="58" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="2" stroke-dasharray="5 3"/>
+            <text x="275" y="121" text-anchor="middle" font-size="12" font-weight="700" fill="#B45309">+ LoRA (E3-MLP)</text>
+            <text x="275" y="138" text-anchor="middle" font-size="10.5" fill="#0F2537">Ablação r = 8</text>
+
+            <rect x="366" y="34" width="140" height="106" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="436" y="60" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F2537">Características</text>
+            <text x="436" y="82" text-anchor="middle" font-size="11" fill="#334155">• Atualização linear</text>
+            <text x="436" y="100" text-anchor="middle" font-size="11" fill="#334155">• Fundível no visual</text>
+            <text x="436" y="118" text-anchor="middle" font-size="11" fill="#334155">• ΔW = 0 inicial</text>
+          </svg>
+        </div>
+        <ul class="clean compact">
+          <li><strong>Sem remoção silenciosa:</strong> o código verifica saída zero nos adapters antes de substituí-los, recusando checkpoints já treinados.</li>
+          <li><strong>Controle de assimetria:</strong> a ablação <code>E3-MLP</code> isola o efeito da família PEFT frente à posição (Atenção vs. Atenção+MLP).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card-teal" style="padding:11px 16px;">
+      <strong>Variável controlada:</strong> os adaptadores textuais do CXR-BERT e todos os módulos auxiliares seguem exatamente a política original do ALTA em E1, E2, E3 e E3-MLP, isolando o efeito da adaptação no codificador visual.
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Proposta de Pesquisa · Implementado em src/peft_modules.py e src/alta_experiments.py</span>
+    <span class="slide-num">7 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 8: DESENHO EXPERIMENTAL ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">7. Proposta Metodológica</div>
+      <h2 class="slide-title">Estratégias Experimentais e Controles Metodológicos</h2>
+    </div>
+    <span class="slide-badge">Protocolo Controlado</span>
+  </header>
+  <div class="slide-body">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:10%;">ID</th>
+          <th style="width:22%;">Estratégia</th>
+          <th style="width:37%;">Codificador Visual</th>
+          <th style="width:31%;">Texto, Auxiliares e Papel</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>E0</strong></td>
+          <td>Inicialização congelada</td>
+          <td>Topologia ALTA sem atualização de pesos</td>
+          <td>Congelado; patamar inicial (cabeças não alinhadas).</td>
+        </tr>
+        <tr>
+          <td><strong>E1</strong></td>
+          <td>Ajuste visual denso</td>
+          <td>Backbone visual completo treinável; sem adapters; <code>pos_embed</code> fixo</td>
+          <td>Política original ALTA; referência de custo superior.</td>
+        </tr>
+        <tr class="highlight">
+          <td><strong>E2</strong></td>
+          <td>ALTA original (Baseline)</td>
+          <td>Adaptadores visuais originais (<code>attn</code> e <code>mlp</code>)</td>
+          <td>Adaptadores textuais e política oficial intactos.</td>
+        </tr>
+        <tr>
+          <td><strong>E3</strong></td>
+          <td>LoRA visual (<code>attn</code>)</td>
+          <td>LoRA em <code>qkv</code> e <code>proj</code> (<strong>r = 8</strong> primário; r = 4, 16 ablação)</td>
+          <td>Política original ALTA; candidato principal de H2.</td>
+        </tr>
+        <tr>
+          <td><strong>E3-MLP</strong></td>
+          <td>Ablação LoRA (<code>attn+mlp</code>)</td>
+          <td>LoRA em <code>qkv</code>, <code>proj</code>, <code>fc1</code> e <code>fc2</code> (r = 8)</td>
+          <td>Política original ALTA; isola efeito de localização.</td>
+        </tr>
+        <tr>
+          <td><strong>E4</strong></td>
+          <td>Dados reduzidos</td>
+          <td>Frações menores de pares (ex.: 10%, 25%, 50%)</td>
+          <td>Eixo exploratório condicionado ao orçamento de GPU.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="grid-3" style="flex:1;">
+      <div class="card">
+        <div class="card-title"><span class="tag tag-blue">LR Justo</span> Calibração na Validação</div>
+        <ul class="clean compact">
+          <li>O ALTA original usa <code>blr = 1,5e-4</code> escalado por <code>lote/256</code> (LR real <code>5,625e-5</code> em lote 96).</li>
+          <li>Ajuste denso, adapters e LoRA exigem faixas distintas de LR; grade enxuta será calibrada na validação para evitar viés estrutural.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag tag-teal">Anti-Overfitting</span> Seleção e Retomada</div>
+        <ul class="clean compact">
+          <li>Checkpoints periódicos (<code>--save-every</code>) permitem selecionar a melhor época na validação, evitando penalizar E1 por sobreajuste tardio.</li>
+          <li>Suporte a <code>--resume</code> e <code>GradScaler</code> persistente entre épocas em CUDA AMP.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag tag-amber">Contraste</span> Lote Físico em 1 GPU</div>
+        <ul class="clean compact">
+          <li>Acumular gradientes <strong>não</strong> aumenta negativos na perda InfoNCE global/local.</li>
+          <li>O maior lote físico suportado pela GPU será fixado igualmente entre todas as estratégias, com registro integral de hashes SHA-256.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Proposta de Pesquisa · Todos os modelos partem dos mesmos checkpoints MRM/CXR-BERT, divisões e sementes (42, 123, 456)</span>
+    <span class="slide-num">8 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 9: EVIDÊNCIAS PRELIMINARES ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">8. Evidências Preliminares e Infraestrutura Implementada</div>
+      <h2 class="slide-title">Perfil Estático de Parâmetros e Estado Atual da Engenharia</h2>
+    </div>
+    <span class="slide-badge">Verificado em CPU (Sintético)</span>
+  </header>
+  <div class="slide-body">
+    <div class="grid-2-wide">
+      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div class="card-title">Parâmetros Treináveis — Encoder Visual Simplificado (ViT-B, 12 blocos)</div>
+          <svg viewBox="0 0 600 280" width="100%">
+            <!-- Grid lines -->
+            <line x1="165" y1="18" x2="165" y2="245" stroke="#CBD5E1" stroke-width="1"/>
+            <line x1="265" y1="18" x2="265" y2="245" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+            <line x1="365" y1="18" x2="365" y2="245" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+            <line x1="465" y1="18" x2="465" y2="245" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+            <line x1="565" y1="18" x2="565" y2="245" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+
+            <!-- Bar 1: E1 100% -> 400px -->
+            <text x="155" y="47" text-anchor="end" font-size="12" font-weight="700" fill="#0F2537">E1: Full FT visual</text>
+            <rect x="165" y="29" width="390" height="26" rx="4" fill="#1B3A57"/>
+            <text x="548" y="46" text-anchor="end" font-size="11.5" font-weight="700" fill="#FFFFFF">85,29M (100,00%) · 976 MiB</text>
+
+            <!-- Bar 2: E2 7.98% -> 32px -->
+            <text x="155" y="95" text-anchor="end" font-size="12" font-weight="700" fill="#0F2537">E2: Adapters ALTA</text>
+            <rect x="165" y="77" width="38" height="26" rx="4" fill="#0D7C7B"/>
+            <text x="212" y="94" text-anchor="start" font-size="11.5" font-weight="700" fill="#0F2537">7,37M (7,98%) · 84,3 MiB</text>
+
+            <!-- Bar 3: E3c r=16 1.34% -->
+            <text x="155" y="143" text-anchor="end" font-size="12" font-weight="600" fill="#334155">E3c: LoRA (r=16)</text>
+            <rect x="165" y="125" width="12" height="26" rx="3" fill="#2563EB"/>
+            <text x="186" y="142" text-anchor="start" font-size="11.5" font-weight="600" fill="#334155">1,15M (1,34%) · 13,2 MiB</text>
+
+            <!-- Bar 4: E3b r=8 0.83% -->
+            <text x="155" y="191" text-anchor="end" font-size="12" font-weight="700" fill="#2563EB">E3b: LoRA (r=8) ★</text>
+            <rect x="165" y="173" width="8" height="26" rx="3" fill="#0284C7"/>
+            <text x="182" y="190" text-anchor="start" font-size="11.5" font-weight="700" fill="#0284C7">0,71M (0,83%) · 8,1 MiB</text>
+
+            <!-- Bar 5: E3a r=4 0.57% -->
+            <text x="155" y="239" text-anchor="end" font-size="12" font-weight="600" fill="#334155">E3a: LoRA (r=4)</text>
+            <rect x="165" y="221" width="6" height="26" rx="3" fill="#38BDF8"/>
+            <text x="180" y="238" text-anchor="start" font-size="11.5" font-weight="600" fill="#334155">0,49M (0,57%) · 5,6 MiB</text>
+
+            <!-- X axis labels -->
+            <text x="165" y="266" text-anchor="middle" font-size="10.5" fill="#64748B">0%</text>
+            <text x="265" y="266" text-anchor="middle" font-size="10.5" fill="#64748B">25%</text>
+            <text x="365" y="266" text-anchor="middle" font-size="10.5" fill="#64748B">50%</text>
+            <text x="465" y="266" text-anchor="middle" font-size="10.5" fill="#64748B">75%</text>
+            <text x="555" y="266" text-anchor="middle" font-size="10.5" fill="#64748B">100%</text>
+          </svg>
+        </div>
+        <div class="card-amber" style="padding:9px 12px; font-size:11.6px;">
+          <strong>Ressalva explícita:</strong> valores referem-se apenas ao encoder visual simplificado (estimativa FP32 de estados AdamW + gradientes). No ALTA completo, adaptadores textuais, decoder e ativações reduzem a diferença relativa de VRAM — exigindo medição real em GPU.
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card" style="flex:1;">
+          <div class="card-title"><span class="tag tag-green">Implementado</span> Infraestrutura Auditável</div>
+          <ul class="clean compact">
+            <li><strong>Módulos PEFT (<code>src/peft_modules.py</code>):</strong> LoRA linear com fusão/desfusão segura e injeção por caminhos explícitos.</li>
+            <li><strong>Controlador ALTA (<code>src/alta_experiments.py</code>):</strong> variantes <code>frozen</code>, <code>visual_full</code>, <code>alta</code> e <code>visual_lora</code> (<code>attn</code> e <code>attn_mlp</code>).</li>
+            <li><strong>Validador anti-vazamento (<code>src/validate_data.py</code>):</strong> pacientes, estudos, existência de arquivos e ordem cronológica ISO 8601.</li>
+            <li><strong>Treino e avaliação (<code>src/train_alta.py</code>, <code>evaluate_alta.py</code>):</strong> 4 perdas originais, <code>GradScaler</code> persistente, <code>--blr/--lr</code>, <code>--resume</code>, <code>--save-every</code>, <code>Recall@K</code> e <code>P@K</code>.</li>
+            <li><strong>Análise pareada (<code>src/compare_alta.py</code>):</strong> <em>bootstrap</em> por paciente, reporte por semente e checagem de hashes SHA-256.</li>
+          </ul>
+        </div>
+        <div class="card" style="background:var(--red-light); border-color:#FECACA; padding:12px 15px;">
+          <div style="font-size:12.5px; font-weight:700; color:var(--red-muted); margin-bottom:4px;">Ainda Não Executado</div>
+          <div style="font-size:12px; color:#7F1D1D;">Piloto em GPU CUDA com pesos reais (MRM + CXR-BERT), treinamento em dados autorizados MIMIC-CXR e medições reais de Recall@K, VRAM e GPU-horas.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Fonte dos números: benchmark_results.md (CPU, semente 42, ViT-B 768d, 12 blocos)</span>
+    <span class="slide-num">9 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 10: DADOS, VAZAMENTO E ESTATÍSTICA ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">9. Governança de Dados e Inferência Estatística</div>
+      <h2 class="slide-title">Prevenção de Vazamento, Métricas e Protocolo Estatístico</h2>
+    </div>
+    <span class="slide-badge">Rigor Experimental</span>
+  </header>
+  <div class="slide-body">
+    <div class="grid-2">
+      <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card-title"><span class="tag tag-navy">Dados</span> Bases e Controle de Vazamento</div>
+        <ul class="clean compact">
+          <li><strong>MIMIC-CXR-JPG + MIMIC-CXR (Principal):</strong> imagens e relatórios clínicos mediante credenciamento PhysioNet; mantidos estritamente fora do repositório.</li>
+          <li><strong>CheXpert 5×200 (Externo):</strong> precisão por categoria (<code>P@5/10/100</code>), reportada separadamente do Recall@K por estudo.</li>
+          <li><strong>RSNA Pneumonia (Externo):</strong> classificação <em>zero-shot</em> complementar para análise de generalização.</li>
+        </ul>
+
+        <div class="card-teal" style="margin-top:auto;">
+          <div style="font-size:12.5px; font-weight:700; color:var(--navy); margin-bottom:5px;">Barreiras Anti-Vazamento Implementadas</div>
+          <ul class="clean compact">
+            <li>Separação estrita por <code>subject_id</code> entre treino, validação e teste.</li>
+            <li>Índice independente de imagens/estudos com <code>study_datetime</code> ISO 8601.</li>
+            <li>Validação de anterioridade temporal de todas as vistas prévias.</li>
+            <li>Auditoria planejada da sobreposição do pré-treinamento MRM/CXR-BERT com o split de teste.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="card-title"><span class="tag tag-teal">Avaliação</span> Métricas e Não Inferioridade</div>
+        <div class="formula-box" style="font-size:14.5px; margin:2px 0;">
+          Recall@K = (100 / |Q|) &Sigma; I(r<sub>i</sub> &le; K) &nbsp;&nbsp;|&nbsp;&nbsp; MedR = mediana({r<sub>i</sub>})
+        </div>
+        <ul class="clean compact">
+          <li><strong>Direções:</strong> Imagem → Texto (<code>i2t</code>) e Texto → Imagem (<code>t2i</code>) para <em>K</em> ∈ {1, 5, 10} e <em>Median Rank</em>.</li>
+          <li><strong><em>Bootstrap</em> pareado por paciente (10.000 reamostragens):</strong> preserva a dependência entre múltiplos estudos do mesmo paciente e pareia as sementes <code>{42, 123, 456}</code>.</li>
+          <li><strong>Bloqueio do conjunto de teste:</strong> flag obrigatória <code>--confirm-final-protocol</code> só liberada após congelamento de posto, margem e LR na validação.</li>
+          <li><strong>Transparência estatística:</strong> o <em>bootstrap</em> estima incerteza de amostragem de pacientes condicional às 3 sementes treinadas; resultados por semente e falsos negativos semânticos (laudos normais distintos) serão reportados integralmente.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Proposta de Pesquisa · Governança de dados restritos e inferência estatística pareada</span>
+    <span class="slide-num">10 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 11: RESULTADOS ESPERADOS E CONTINGÊNCIA ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">10. Resultados Esperados, Limitações e Viabilidade</div>
+      <h2 class="slide-title">Expectativas Científicas, Riscos Atuais e Plano de Contingência</h2>
+    </div>
+    <span class="slide-badge">Gestão de Riscos</span>
+  </header>
+  <div class="slide-body">
+    <div class="grid-2">
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card" style="flex:1;">
+          <div class="card-title"><span class="tag tag-teal">Esperado</span> Ganhos, Ablações e Generalização</div>
+          <ul class="clean compact">
+            <li><strong>Curva custo–desempenho real:</strong> quantificação empírica da conversão de economia paramétrica em redução efetiva de VRAM e GPU-horas no ALTA completo.</li>
+            <li><strong>Efeito de posto e MLP:</strong> evidência clara sobre se LoRA <code>r=8</code> apenas na atenção basta ou se <code>attn+mlp</code> é determinante para igualar os adaptadores do ALTA.</li>
+            <li><strong>Generalização externa:</strong> verificação de transferência em CheXpert 5×200 e RSNA Pneumonia.</li>
+          </ul>
+        </div>
+        <div class="card" style="padding:13px 16px;">
+          <div class="card-title"><span class="tag tag-amber">Limitações Reconhecidas</span></div>
+          <ul class="clean compact">
+            <li>MIMIC-CXR provém de uma única instituição (laudos em inglês), não garantindo transferência clínica imediata.</li>
+            <li>Avaliação de recuperação usa apenas a vista frontal atual; laudos normais de estudos diferentes atuam como falsos negativos.</li>
+            <li>Lote físico reduzido em 1 GPU pode atenuar o desempenho absoluto da perda contrastiva frente a 4 GPUs.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card" style="border-left:4px solid var(--red-muted); padding:13px 16px;">
+          <div class="card-title">Dependências Operacionais em Aberto (30/11/2026)</div>
+          <ul class="clean compact">
+            <li><strong>PhysioNet:</strong> credenciamento e aceite de termos de MIMIC-CXR e MIMIC-CXR-JPG pendentes.</li>
+            <li><strong>GPU CUDA:</strong> ambiente local (Mac M5 16 GB) não possui CUDA; execução depende de GPU institucional/nuvem.</li>
+            <li><strong>Pesos ALTA:</strong> link público dos autores retornou HTTP 404 (MRM e CXR-BERT responderam HTTP 200).</li>
+          </ul>
+        </div>
+
+        <div class="card" style="flex:1; border-left:4px solid var(--blue-accent); padding:13px 16px;">
+          <div class="card-title">Execução em Fases e Contingência Realista</div>
+          <div class="step-item" style="margin-bottom:6px;"><span class="num-circle" style="width:20px;height:20px;font-size:11px;">1</span><div style="font-size:12.2px;"><strong>Piloto CUDA:</strong> validar carregamento real de MRM + CXR-BERT, lote máximo e tempo/época.</div></div>
+          <div class="step-item" style="margin-bottom:6px;"><span class="num-circle" style="width:20px;height:20px;font-size:11px;">2</span><div style="font-size:12.2px;"><strong>Núcleo prioritário:</strong> E0, E1, E2, E3 (<code>r=8</code>) e E3-MLP em 3 sementes pareadas.</div></div>
+          <div class="step-item" style="margin-bottom:6px;"><span class="num-circle" style="width:20px;height:20px;font-size:11px;">3</span><div style="font-size:12.2px;"><strong>Contingência de GPU:</strong> se o orçamento impedir o MIMIC integral, congelar subconjunto estratificado por paciente idêntico para todas as variantes.</div></div>
+          <div class="step-item"><span class="num-circle" style="width:20px;height:20px;font-size:11px;">4</span><div style="font-size:12.2px;"><strong>Expansão:</strong> ablações <code>r=4, 16</code>, E4 e benchmarks externos conforme saldo computacional.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Proposta de Pesquisa · Compatibilidade explícita com o tempo e recursos disponíveis</span>
+    <span class="slide-num">11 / 12</span>
+  </footer>
+</section>
+
+<!-- ==================== SLIDE 12: CRONOGRAMA E DECISÕES ==================== -->
+<section class="slide">
+  <header class="slide-header">
+    <div>
+      <div class="section-kicker">11. Cronograma e Encaminhamentos</div>
+      <h2 class="slide-title">Marcos de Entrega e Decisões para Alinhamento com o Orientador</h2>
+    </div>
+    <span class="slide-badge">07/12/2026 → 15/01/2027</span>
+  </header>
+  <div class="slide-body">
+    <div class="timeline-bar">
+      <div class="tl-card done">
+        <div class="tl-date">03–30 Nov 2026</div>
+        <div class="tl-title">Base &amp; Engenharia</div>
+        <div class="tl-desc">Fichamento ALTA, revisão, código LoRA (<code>attn</code>/<code>attn+mlp</code>), validador e testes sintéticos concluídos.</div>
+      </div>
+      <div class="tl-card milestone">
+        <div class="tl-date">07 Dez 2026 ★</div>
+        <div class="tl-title">Proposta Inicial</div>
+        <div class="tl-desc">Apresentação ao orientador, validação do escopo, margem e plano de infraestrutura.</div>
+      </div>
+      <div class="tl-card next">
+        <div class="tl-date">08–21 Dez 2026</div>
+        <div class="tl-title">Ajustes &amp; Acessos</div>
+        <div class="tl-desc">Incorporação do parecer, credenciamento PhysioNet e alocação da GPU CUDA.</div>
+      </div>
+      <div class="tl-card next">
+        <div class="tl-date">22 Dez – 04 Jan</div>
+        <div class="tl-title">Piloto em GPU</div>
+        <div class="tl-desc">Pesos reais MRM + CXR-BERT, calibração de LR, medição inicial de VRAM/tempo e splits validados.</div>
+      </div>
+      <div class="tl-card milestone">
+        <div class="tl-date">15 Jan 2027 ★</div>
+        <div class="tl-title">Proposta Final</div>
+        <div class="tl-desc">Revisão de coerência científica, texto em LaTeX e entrega definitiva consolidada.</div>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+      <div class="card-title">Cinco Decisões Prioritárias para Definir com o Orientador</div>
+      <div class="grid-2" style="gap:12px;">
+        <div>
+          <div class="step-item"><span class="num-circle">1</span><div><strong>Margem e métrica primária:</strong> aprovar Recall@5<sub>I→T</sub> por estudo e calibrar a margem de 3 p.p. ao tamanho da galeria de validação antes do teste.</div></div>
+          <div class="step-item"><span class="num-circle">2</span><div><strong>Desenho PEFT:</strong> confirmar a política textual fixa do ALTA e a prioridade da ablação <code>E3-MLP</code> (<code>attn+mlp</code>) para equiparação estrutural.</div></div>
+          <div class="step-item"><span class="num-circle">3</span><div><strong>Infraestrutura CUDA:</strong> definir qual GPU institucional/cluster estará disponível e o orçamento viável de GPU-horas.</div></div>
+        </div>
+        <div>
+          <div class="step-item"><span class="num-circle">4</span><div><strong>Acesso a dados e pré-treino:</strong> alinhar cronograma de aprovação do MIMIC-CXR e auditoria de sobreposição dos checkpoints MRM/CXR-BERT.</div></div>
+          <div class="step-item"><span class="num-circle">5</span><div><strong>Escopo da entrega de 15/01:</strong> definir se a versão final exige apenas piloto de perfilamento real ou também resultados preliminares de recuperação na validação.</div></div>
+        </div>
+      </div>
+      <div style="text-align:right; font-size:13px; font-weight:700; color:var(--teal); border-top:1px solid var(--slate-200); padding-top:8px;">
+        Obrigado! · Eduardo Lázaro · Proposta Inicial de Pesquisa (Dezembro de 2026)
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer">
+    <span>Proposta de Pesquisa · Adaptação Eficiente de VLMs em Radiografia de Tórax</span>
+    <span class="slide-num">12 / 12</span>
+  </footer>
+</section>
+
+</body>
+</html>
