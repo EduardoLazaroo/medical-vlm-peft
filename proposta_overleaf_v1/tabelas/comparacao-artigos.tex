@@ -1,0 +1,30 @@
+\begin{table}[htbp]
+\centering
+\caption{Síntese comparativa dos principais trabalhos relacionados.}
+\label{tab:literatura_comparada}
+\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{p{2.3cm}p{2.0cm}p{2.2cm}p{2.5cm}p{2.3cm}X}
+\toprule
+\textbf{Trabalho / Ano} & \textbf{Visual} & \textbf{Textual} & \textbf{Adaptação} & \textbf{Bases} & \textbf{Limitação Principal} \\
+\midrule
+\textbf{ConVIRT} (2022)~\cite{zhang2020convirt} & ResNet-50 & ClinicalBERT & Ajuste completo & MIMIC / CheXpert & Custo integral; representação apenas global. \\
+\addlinespace
+\textbf{GLoRIA} (2021)~\cite{huang2021gloria} & ResNet / ViT & BioClinicalBERT & Ajuste completo & MIMIC-CXR & Atenção local custosa; atualiza todos os pesos. \\
+\addlinespace
+\textbf{MedCLIP} (2022)~\cite{wang2022medclip} & ResNet / Swin-T & BioMedBERT & Ontologias médicas & MIMIC / CheXpert & Depende de extratores externos; perde texto livre. \\
+\addlinespace
+\textbf{BioMedCLIP} (2023)~\cite{zhang2023biomedclip} & ViT-B/16 & PubMedBERT & Pré-treino em escala & PMC-15M & Escala inacessível; sem foco longitudinal em tórax. \\
+\addlinespace
+\textbf{Dutt et al.} (2024)~\cite{pmlr2024peftmedical} & CNN / ViT & Geração texto & 17 técnicas PEFT & 6 bases médicas & Não avalia recuperação radiografia--laudo. \\
+\addlinespace
+\textbf{Lian et al.} (2024)~\cite{lian2024peft} & MRM / MAE & --- & LoRA vs. completo & NIH / CheXpert & Classificação visual unimodal, sem laudos. \\
+\addlinespace
+\textbf{ACE-LoRA} (2026)~\cite{aydin2026acelora} & BiomedCLIP & BiomedCLIP & LoRA + grafo & MIMIC / externas & Arquitetura e tarefas \textit{zero-shot} distintas. \\
+\addlinespace
+\textbf{ALTA} (2025)~\cite{lian2025alta} & ViT-B (MRM) & CXR-BERT & Adapters visuais e textuais & MIMIC / CheXpert & Restrito a adaptadores fixos; não compara LoRA. \\
+\addlinespace
+\textbf{Esta Proposta} (2026) & ViT-B (MRM) & CXR-BERT & Ajuste visual vs. Adapters vs. LoRA & MIMIC-CXR (principal) & Delimitada a radiografias de tórax e recuperação imagem--laudo. \\
+\bottomrule
+\end{tabularx}
+\end{table}

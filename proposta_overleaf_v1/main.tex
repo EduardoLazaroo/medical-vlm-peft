@@ -1,0 +1,84 @@
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+
+\usepackage[top=3cm, bottom=2cm, left=3cm, right=2cm]{geometry}
+\usepackage{setspace}
+\usepackage{indentfirst}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0.35em}
+\onehalfspacing
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{array}
+\usepackage{titlesec}
+
+\titleformat{\chapter}[hang]
+  {\normalfont\Large\bfseries}
+  {\thechapter.\ }{0pt}{}
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
+
+\usepackage[x11names]{xcolor}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=RoyalBlue4,
+    citecolor=SeaGreen4,
+    urlcolor=RoyalBlue4
+}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Adaptação Eficiente de VLMs em Radiografia de Tórax}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{15pt}
+
+\usepackage{cite}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\large\textbf{PROPOSTA DE PESQUISA -- 1\textsuperscript{a} ETAPA}\par}
+    \vspace{2.5cm}
+    {\LARGE\bfseries Adaptação Eficiente de Modelos de Visão e Linguagem para Recuperação Multimodal em Radiografias de Tórax:\par}
+    \vspace{0.5cm}
+    {\Large Comparação Controlada entre Módulos Adaptadores e LoRA na Arquitetura ALTA\par}
+    \vspace{3.0cm}
+    {\large\textbf{Autor:} Eduardo Lázaro\par}
+    \vspace{0.4cm}
+    {\large\textbf{Orientador:} Prof. Dr. Leandro Alves Neves\par}
+    \vfill
+    {\normalsize Dezembro de 2026\par}
+\end{titlepage}
+
+\begin{abstract}
+\noindent A adaptação de Modelos de Visão e Linguagem (VLMs) para a radiologia torácica envolve alto custo computacional e risco de sobreajuste quando todos os parâmetros da rede são atualizados. A arquitetura ALTA (\textit{IEEE TMI, 2025}) mostrou que o uso de módulos adaptadores permite alinhar radiografias de tórax a laudos clínicos atualizando apenas uma fração dos pesos, mas não investigou o uso de adaptação de baixo posto (\textit{Low-Rank Adaptation} -- LoRA) em comparação controlada. Esta proposta delimita uma investigação experimental focada em radiografias de tórax e na tarefa de recuperação cruzada imagem--laudo. O modelo ALTA original será preservado como referência e comparado ao ajuste visual convencional e à substituição controlada de seus adaptadores visuais por LoRA, sob uma política textual comum. Parâmetros treináveis, memória de vídeo (VRAM), tempo por época e qualidade de recuperação ($\text{Recall}@K$ e \textit{Median Rank}) serão mensurados em dados autorizados do MIMIC-CXR com separação estrita por paciente.
+\vspace{0.8em}
+
+\noindent\textbf{Palavras-chave:} Modelos de Visão e Linguagem, Radiografia de Tórax, PEFT, LoRA, Adapters, Recuperação Imagem--Texto.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\input{capitulos/01-introducao}
+\input{capitulos/02-fundamentacao-teorica}
+\input{capitulos/03-levantamento-bibliografico}
+\input{capitulos/04-proposta-metodologica}
+
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\end{document}

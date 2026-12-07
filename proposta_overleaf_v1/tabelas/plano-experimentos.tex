@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+\centering
+\caption{Estratégias experimentais centrais sob política textual comum.}
+\label{tab:plano_experimentos}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{p{1.2cm}p{3.2cm}XX}
+\toprule
+\textbf{ID} & \textbf{Estratégia} & \textbf{Codificador visual} & \textbf{Codificador textual e auxiliares} \\
+\midrule
+E1 & Ajuste visual convencional & Backbone visual ajustado; sem adaptadores visuais & Política original do ALTA \\
+\addlinespace
+E2 & ALTA original (\textit{baseline}) & Adaptadores visuais originais do ALTA & Adaptadores textuais e política original \\
+\addlinespace
+E3 & ALTA com LoRA visual & Backbone visual congelado; LoRA em \texttt{qkv} e \texttt{proj} ($r=8$) & Política original do ALTA \\
+\bottomrule
+\end{tabularx}
+\end{table}

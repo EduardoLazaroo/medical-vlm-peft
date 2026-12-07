@@ -1,0 +1,35 @@
+\chapter{Levantamento Bibliográfico}
+\label{cap:levantamento}
+
+Este capítulo revisa os principais estudos relacionados a modelos de visão e linguagem em radiografia de tórax, técnicas de adaptação eficiente de parâmetros (PEFT) aplicadas ao domínio médico e bases de dados radiológicas, encerrando com as considerações críticas que fundamentam esta pesquisa.
+
+\section{Modelos de Visão e Linguagem em Radiografia}
+O treinamento contrastivo entre radiografias e relatórios clínicos foi consolidado pelo ConVIRT~\cite{zhang2020convirt}, que utilizou uma ResNet-50 e o ClinicalBERT com ajuste integral dos pesos e alinhamento estritamente global. O modelo GLoRIA~\cite{huang2021gloria} avançou essa linha ao combinar alinhamento global e local por meio de atenção cruzada entre regiões da imagem e palavras do laudo, porém mantendo o custo elevado de ajustar todos os parâmetros.
+
+O MedCLIP~\cite{wang2022medclip} propôs reduzir falsos negativos no treinamento contrastivo por meio de ontologias médicas, mas depende de extratores externos que podem simplificar nuances do texto livre. Já o BioMedCLIP~\cite{zhang2023biomedclip} escalou o pré-treinamento para 15 milhões de figuras biomédicas do PubMed Central, alcançando ampla cobertura geral, mas com custo computacional inacessível para reprodução acadêmica e menor especialização em radiografia de tórax.
+
+Com foco em eficiência, Lian et al.~\cite{lian2025alta} propuseram o ALTA, que combina um ViT-B pré-treinado por MRM~\cite{zhou2023mrm} ao CXR-BERT~\cite{boecking2022cxrbert} por meio de adaptadores visuais e textuais, integrando múltiplas vistas e exames prévios com cerca de 8\% de parâmetros atualizados.
+
+\section{PEFT em Imagens Médicas e VLMs}
+Os adaptadores de Houlsby et al.~\cite{houlsby2019adapter} e a adaptação de baixo posto (LoRA) de Hu et al.~\cite{hu2022lora} consolidaram-se como referências centrais em PEFT. Na análise de imagens médicas, Dutt et al.~\cite{pmlr2024peftmedical} compararam 17 métodos de PEFT em 6 bases médicas para classificação e geração texto--imagem, demonstrando ganhos consistentes especialmente com menos dados, mas sem abordar a recuperação cruzada radiografia--laudo.
+
+Lian et al.~\cite{lian2024peft} compararam LoRA e ajuste completo diretamente sobre o backbone MRM em radiografias de tórax, porém restritos à classificação visual unimodal. Mais recentemente, o ACE-LoRA~\cite{aydin2026acelora} aplicou LoRA ao BiomedCLIP com grafos contextuais em tarefas majoritariamente \textit{zero-shot}, utilizando arquitetura e protocolo distintos do ALTA.
+
+\section{Bases de Dados Radiológicas}
+O projeto MIMIC-CXR-JPG~\cite{johnson2019mimic} disponibiliza radiografias torácicas em formato JPG, enquanto os laudos completos são fornecidos pelo projeto MIMIC-CXR no PhysioNet mediante credenciamento e aceite de termos de uso. Como base complementar externa, o subconjunto CheXpert 5x200~\cite{irvin2019chexpert} permite avaliar recuperação por categoria patológica.
+
+A Tabela~\ref{tab:literatura_comparada} resume os trabalhos analisados e evidencia o posicionamento desta proposta.
+
+\input{tabelas/comparacao-artigos}
+
+\section{Considerações sobre o Levantamento Bibliográfico}
+\label{sec:consideracoes_bibliograficas}
+
+A análise conjunta da literatura revisada evidencia três observações principais que delimitam a oportunidade de investigação desta pesquisa:
+\begin{enumerate}
+    \item \textbf{Lacuna na comparação controlada de PEFT no ALTA:} embora trabalhos recentes comprovem o potencial do LoRA em visão médica~\cite{pmlr2024peftmedical, lian2024peft} e em VLMs distintos~\cite{aydin2026acelora}, a substituição controlada dos adaptadores visuais do ALTA por LoRA para recuperação cruzada imagem--laudo ainda não foi caracterizada experimentalmente;
+    \item \textbf{Insuficiência da contagem isolada de parâmetros:} grande parte dos estudos relata apenas a porcentagem de pesos treináveis. Em arquiteturas multimodais completas, a mensuração conjunta de parâmetros, pico de VRAM e tempo por época em GPU é necessária para avaliar o ganho real de eficiência;
+    \item \textbf{Importância do rigor na divisão de dados:} a presença de múltiplos exames por paciente no MIMIC-CXR torna indispensável a separação estrita por paciente para evitar vazamento de informação entre treinamento e avaliação.
+\end{enumerate}
+
+Dessa forma, esta proposta estrutura-se como um estudo experimental enxuto, controlado e compatível com o tempo disponível, voltado a quantificar o compromisso entre eficiência de adaptação e qualidade de recuperação multimodal em radiografia de tórax.

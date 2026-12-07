@@ -1,0 +1,77 @@
+\chapter{Fundamentação Teórica}
+\label{cap:fundamentacao}
+
+Este capítulo apresenta os principais conceitos técnicos necessários para a compreensão da pesquisa: \textit{Vision Transformers} e modelagem mascarada, codificação textual clínica, alinhamento contrastivo multimodal, formulação das técnicas PEFT e métricas de avaliação.
+
+\section{Vision Transformers e Modelagem Mascarada}
+Os \textit{Vision Transformers} (ViT)~\cite{dosovitskiy2021vit} dividem uma imagem $I \in \mathbb{R}^{H \times W \times C}$ em uma sequência de $N$ recortes (\textit{patches}) planos de tamanho $(P, P)$, projetados em um espaço latente de dimensão $D$ e somados a \textit{embeddings} posicionais $E_{\mathrm{pos}}$, com um token de classificação anteposto $[\mathrm{CLS}]$:
+\begin{equation}
+z_0 = [x_{\mathrm{class}}; x_p^1 E; x_p^2 E; \dots; x_p^N E] + E_{\mathrm{pos}}.
+\end{equation}
+
+Os \textit{Masked Autoencoders} (MAE)~\cite{he2022mae} popularizaram o pré-treinamento autossupervisionado por meio do mascaramento de uma fração elevada dos recortes visuais e da reconstrução dos pixels omitidos. No domínio radiológico, o \textit{Masked Record Modeling} (MRM)~\cite{zhou2023mrm} combina reconstrução de imagem mascarada e de texto mascarado para aprender representações anatômicas finas. A arquitetura ALTA~\cite{lian2025alta}, ilustrada na Figura~\ref{fig:alta}, utiliza o codificador visual ViT-B pré-treinado por MRM, incorpora \textit{embeddings} de incidência e temporais e preserva objetivos de reconstrução durante o alinhamento.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{figuras/overview.jpg}
+\caption{Visão geral da arquitetura ALTA e da integração de adaptadores. Fonte: Lian et al.~\cite{lian2025alta}.}
+\label{fig:alta}
+\end{figure}
+
+\section{Codificação Textual Clínica (CXR-BERT)}
+Relatórios radiológicos possuem vocabulário especializado e elevado uso de estruturas de negação. O modelo \textit{BiomedVLP CXR-BERT}~\cite{boecking2022cxrbert} corresponde a uma variante do BERT pré-treinada especificamente sobre textos biomédicos e laudos de radiografia de tórax, gerando tanto representações por token quanto um vetor global $h_{\mathrm{[CLS]}}$ para o relatório completo.
+
+\section{Alinhamento Contrastivo Multimodal}
+Para relacionar imagens e laudos em um espaço vetorial compartilhado normalizado de dimensão $d_e = 128$, projeções lineares mapeiam os vetores visual ($v$) e textual ($u$):
+\begin{equation}
+v = \frac{g_{\mathrm{vis}}(z_{\mathrm{vis}})}{\|g_{\mathrm{vis}}(z_{\mathrm{vis}})\|_2}, \quad u = \frac{g_{\mathrm{txt}}(h_{\mathrm{[CLS]}})}{\|g_{\mathrm{txt}}(h_{\mathrm{[CLS]}})\|_2}.
+\end{equation}
+
+O alinhamento global utiliza a perda contrastiva simétrica InfoNCE~\cite{radford2021clip}:
+\begin{equation}
+\mathcal{L}_{I \to T} = -\frac{1}{B} \sum_{i=1}^B \log \frac{\exp(\langle v_i, u_i \rangle / \tau)}{\sum_{j=1}^B \exp(\langle v_i, u_j \rangle / \tau)}, \qquad
+\mathcal{L}_{T \to I} = -\frac{1}{B} \sum_{i=1}^B \log \frac{\exp(\langle u_i, v_i \rangle / \tau)}{\sum_{j=1}^B \exp(\langle u_i, v_j \rangle / \tau)},
+\end{equation}
+em que $\tau$ representa a temperatura e $B$ indica o tamanho físico do minilote. No ALTA, essa perda global é combinada com alinhamento contrastivo local entre recortes visuais e palavras do laudo~\cite{huang2021gloria}, reconstrução de imagem mascarada (MIM) e modelagem de linguagem mascarada (MLM).
+
+\section{Adaptação Eficiente de Parâmetros: Adapters e LoRA}
+
+\subsection{Módulos Adaptadores (\textit{Bottleneck Adapters})}
+Formalizados por Houlsby et al.~\cite{houlsby2019adapter}, os adaptadores inserem pequenos blocos gargalo com duas transformações lineares e uma não linearidade $\sigma$ nas camadas de um Transformer congelado:
+\begin{equation}
+\delta(h) = \sigma(h W_{\text{down}}) W_{\text{up}},
+\end{equation}
+em que a dimensão interna $d_m$ é muito menor que a dimensão latente $D$ ($d_m = 192$ para $D = 768$ no ALTA). No ALTA, adaptadores são inseridos tanto na atenção quanto em paralelo ao bloco MLP, com inicialização nula na projeção de saída para preservar o modelo pré-treinado no início do treinamento.
+
+\subsection{Adaptação de Baixo Posto (LoRA)}
+A técnica LoRA~\cite{hu2022lora} congela a matriz de pesos original $W_0 \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ e parametriza a atualização $\Delta W$ como o produto de duas matrizes de posto reduzido $r \ll \min(d_{\text{in}}, d_{\text{out}})$:
+\begin{equation}
+W = W_0 + \Delta W = W_0 + \frac{\alpha_{\text{lora}}}{r} B A,
+\end{equation}
+com $A \in \mathbb{R}^{r \times d_{\text{in}}}$ inicializada aleatoriamente (Kaiming uniforme) e $B \in \mathbb{R}^{d_{\text{out}} \times r}$ inicializada em zero, assegurando $\Delta W = 0$ no passo inicial. Por ser uma transformação linear, a atualização $\Delta W$ pode ser somada diretamente a $W_0$ no codificador visual após o treinamento.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparação conceitual entre as estratégias de adaptação visual avaliadas.}
+\label{tab:peft_comparison}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{lXXX}
+\toprule
+\textbf{Aspecto} & \textbf{Ajuste visual (E1)} & \textbf{ALTA original (E2)} & \textbf{LoRA visual (E3)} \\
+\midrule
+\textbf{Pesos visuais densos} & Atualizados & Congelados & Congelados \\
+\textbf{Mecanismo visual} & Ajuste integral do ViT & Blocos gargalo não lineares & Matrizes lineares de baixo posto \\
+\textbf{Política textual} & Original do ALTA & Original do ALTA & Original do ALTA \\
+\textbf{Fusão no ramo visual} & Não aplicável & Não fundível & Fundível após o treino \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Métricas de Avaliação}
+Na tarefa de recuperação cruzada por estudo, seja $Q$ o conjunto de consultas e $r_i \ge 1$ a posição ocupada pelo par correto da consulta $i$ quando os candidatos da outra modalidade são ordenados por similaridade cosseno decrescente. As métricas $\text{Recall}@K$ e posição mediana (\textit{Median Rank} -- $\text{MedR}$) são definidas por:
+\begin{equation}
+\text{Recall}@K = \frac{100}{|Q|} \sum_{i=1}^{|Q|} \mathbb{I}(r_i \le K), \qquad
+\text{MedR} = \operatorname{mediana}\big(\{r_i\}_{i=1}^{|Q|}\big),
+\end{equation}
+calculadas nas direções imagem para texto ($I \to T$) e texto para imagem ($T \to I$) para $K \in \{1, 5, 10\}$. A eficiência computacional será mensurada diretamente pela contagem de parâmetros treináveis, pelo pico de memória de vídeo alocada (\textit{VRAM}) e pelo tempo médio por época em GPU.

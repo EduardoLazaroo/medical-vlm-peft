@@ -1,0 +1,40 @@
+\chapter{Proposta Metodológica}
+\label{cap:metodologia}
+
+Este capítulo descreve as etapas planejadas para a execução da pesquisa, fundamentando as escolhas experimentais na literatura. Até o momento, contagens preliminares de parâmetros em um codificador visual simplificado e testes sintéticos das funções de perda do ALTA foram realizados em CPU; os treinamentos e medições em GPU com dados médicos autorizados permanecem planejados para a etapa experimental.
+
+\section{Estratégias Experimentais}
+O modelo ALTA original~\cite{lian2025alta} será preservado como linha de base, mantendo sua política textual e suas quatro funções de perda. A investigação concentra-se em três estratégias principais no codificador visual (Tabela~\ref{tab:plano_experimentos}):
+\begin{enumerate}
+    \item \textbf{E1 -- Ajuste visual convencional:} as camadas do backbone visual serão ajustadas sem adaptadores visuais, representando o custo de referência do treinamento denso no ramo visual;
+    \item \textbf{E2 -- ALTA original (\textit{baseline} PEFT):} os adaptadores visuais e textuais originais do ALTA serão mantidos integralmente;
+    \item \textbf{E3 -- ALTA com LoRA visual:} os adaptadores visuais serão removidos e substituídos por módulos LoRA nas projeções de atenção (\texttt{qkv} e \texttt{proj}) com posto $r = 8$ e fator de escala $\alpha_{\text{lora}} = 2r$, seguindo a faixa recomendada na literatura para ViTs radiológicos~\cite{hu2022lora, lian2024peft}.
+\end{enumerate}
+
+\input{tabelas/plano-experimentos}
+
+Todas as estratégias partirão do mesmo checkpoint visual MRM, dos mesmos arquivos do CXR-BERT, das mesmas divisões de dados e das mesmas sementes aleatórias. Como análises complementares opcionais, caso haja disponibilidade de tempo e de GPU após a conclusão do núcleo E1--E3, variações de posto ($r \in \{4, 16\}$) e a extensão do LoRA ao bloco MLP visual poderão ser avaliadas.
+
+\section{Base de Dados e Prevenção de Vazamento}
+Os experimentos principais utilizarão pares de radiografias e laudos do MIMIC-CXR-JPG~\cite{johnson2019mimic} e do MIMIC-CXR após aprovação do acesso no PhysioNet. As partições de treinamento, validação e teste serão divididas estritamente por identificador de paciente, impedindo que exames de um mesmo indivíduo ocorram em mais de um conjunto. A integridade dos arquivos e a ordem cronológica de eventuais vistas prévias serão conferidas automaticamente antes do treinamento.
+
+Caso o orçamento computacional em GPU única torne inviável executar todas as comparações sobre o conjunto integral do MIMIC-CXR, um subconjunto estratificado por paciente será congelado e utilizado de forma idêntica por E1, E2 e E3, preservando a comparabilidade científica dentro do prazo disponível. A avaliação complementar no CheXpert 5x200~\cite{irvin2019chexpert} será considerada se houver viabilidade após a conclusão dos experimentos principais.
+
+\section{Treinamento, Avaliação e Critérios de Comparação}
+O treinamento empregará o otimizador AdamW ($\beta_1 = 0{,}9$, $\beta_2 = 0{,}95$, decaimento de peso $0{,}05$) com agendamento cosseno, aquecimento inicial e precisão mista em GPU CUDA. Como ajuste denso, adaptadores e LoRA podem responder de forma distinta à taxa de aprendizado, uma calibração enxuta será conduzida no conjunto de validação, evitando que um único hiperparâmetro favoreça apenas uma das técnicas. O maior tamanho físico de lote suportado pela GPU será mantido igual entre as estratégias, uma vez que a perda contrastiva depende dos negativos presentes no lote físico.
+
+As execuções serão repetidas com três sementes aleatórias pareadas (42, 123 e 456), com seleção de época realizada na validação antes da avaliação final no conjunto de teste. Duas frentes de métricas serão registradas:
+\begin{itemize}
+    \item \textbf{Qualidade de alinhamento:} $\text{Recall}@1$, $\text{Recall}@5$, $\text{Recall}@10$ e \textit{Median Rank} nas direções $I \to T$ e $T \to I$, acompanhados de intervalos de confiança estimados por \textit{bootstrap} pareado por paciente~\cite{efron1993bootstrap};
+    \item \textbf{Eficiência computacional:} quantidade e percentual de parâmetros treináveis, pico de memória de vídeo (VRAM) alocada em GPU e tempo médio por época.
+\end{itemize}
+
+\section{Resultados Esperados e Viabilidade}
+A execução deste protocolo permitirá obter uma caracterização clara do compromisso custo--desempenho entre E1, E2 e E3, evidenciando o ganho paramétrico do LoRA no codificador visual, a parcela desse ganho efetivamente refletida em VRAM e tempo no modelo multimodal completo e a preservação (ou eventual diferença) na recuperação imagem--laudo. As limitações inerentes ao estudo -- como o uso de dados de uma única instituição em inglês e a existência de laudos clinicamente equivalentes de estudos distintos -- serão discutidas na análise dos resultados.
+
+Do ponto de vista operacional, o credenciamento no PhysioNet e a definição da GPU CUDA constituem as etapas prioritárias imediatas. A execução ocorrerá em fases: primeiro um piloto reduzido para validar pesos reais, memória e tempo por época; em seguida, o núcleo comparativo E1--E3; e, somente havendo margem de tempo, as ablações complementares.
+
+\section{Cronograma}
+A Tabela~\ref{tab:cronograma} apresenta o cronograma previsto para a consolidação da proposta até a entrega final de 15 de janeiro de 2027.
+
+\input{tabelas/cronograma}

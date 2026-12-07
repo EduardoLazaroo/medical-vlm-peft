@@ -1,0 +1,56 @@
+\chapter{Introdução}
+\label{cap:introducao}
+
+Modelos de Visão e Linguagem (\textit{Vision-Language Models} -- VLMs) têm sido amplamente investigados para aprender representações conjuntas de imagens e textos. Na radiologia médica, especialmente em radiografias de tórax, o alinhamento entre exames de imagem e laudos clínicos permite tarefas como a recuperação cruzada de exames por conteúdo e a indexação semântica de prontuários~\cite{radford2021clip, zhang2020convirt}.
+
+Exames radiológicos apresentam desafios distintos em relação a bancos de imagens convencionais. Alterações patológicas relevantes, como opacidades focais e infiltrados discretos, frequentemente ocupam regiões reduzidas da imagem e exigem representações visuais de alta granularidade~\cite{huang2021gloria}. Além disso, os laudos clínicos utilizam vocabulário técnico denso, negações frequentes e comparações com exames anteriores~\cite{boecking2022cxrbert}, enquanto a rotina clínica muitas vezes combina múltiplas incidências (frontal e lateral) e acompanhamento temporal~\cite{lian2025alta}.
+
+Abordagens contrastivas tradicionais inspiradas no CLIP~\cite{radford2021clip} ajustam todos os parâmetros dos codificadores densos sobre grandes volumes de pares imagem--texto~\cite{zhang2023biomedclip}. Esse procedimento impõe elevado custo computacional e aumenta o risco de sobreajuste e de degradação de representações visuais aprendidas previamente por modelagem mascarada (\textit{Masked Record Modeling} -- MRM)~\cite{zhou2023mrm}. Como alternativa, técnicas de ajuste fino eficiente de parâmetros (\textit{Parameter-Efficient Fine-Tuning} -- PEFT) mantêm a maior parte da rede congelada e treinam apenas módulos leves~\cite{pmlr2024peftmedical}. Nesse cenário, Lian et al.~\cite{lian2025alta} propuseram o ALTA, integrando módulos adaptadores (\textit{Adapters}) a um codificador visual MRM e ao CXR-BERT.
+
+\noindent\textbf{Tema delimitado:} esta pesquisa investiga exclusivamente \textbf{radiografias de tórax} pareadas aos respectivos relatórios clínicos na tarefa de \textbf{recuperação cruzada multimodal} (imagem para texto e texto para imagem), comparando estratégias de adaptação eficiente no codificador visual da arquitetura ALTA. O treinamento de modelos fundacionais do zero, a geração automática de laudos, o diagnóstico clínico autônomo e outras modalidades de imagem (como tomografia, ressonância magnética e ultrassonografia) não integram o escopo deste trabalho.
+
+O restante desta proposta está organizado da seguinte forma: o Capítulo~\ref{cap:fundamentacao} apresenta a fundamentação teórica dos modelos, das técnicas PEFT e das métricas de avaliação; o Capítulo~\ref{cap:levantamento} revisa os trabalhos relacionados e encerra com as considerações sobre o levantamento bibliográfico; e o Capítulo~\ref{cap:metodologia} descreve a proposta metodológica, os resultados esperados e o cronograma.
+
+\section{Motivação e Justificativas}
+\label{sec:motivacao}
+
+\subsection{Problema de Pesquisa}
+O ajuste completo de VLMs médicos exige infraestrutura computacional intensa (múltiplas GPUs de alta memória) e amplia o risco de sobreajuste em bases clínicas especializadas~\cite{pmlr2024peftmedical}. Embora o ALTA~\cite{lian2025alta} reduza significativamente a fração de pesos treináveis por meio de módulos adaptadores, duas limitações concretas motivam esta investigação:
+\begin{enumerate}
+    \item \textbf{Restrição a uma única técnica PEFT no ALTA:} o estudo original adotou exclusivamente adaptadores gargalo (\textit{Bottleneck Adapters}) e não avaliou se a adaptação de baixo posto (\textit{Low-Rank Adaptation} -- LoRA)~\cite{hu2022lora} preserva o desempenho de recuperação imagem--laudo com menor volume de parâmetros ajustáveis;
+    \item \textbf{Diferença entre parâmetros treináveis e custo real em GPU:} a redução percentual de parâmetros não implica automaticamente redução proporcional de memória de vídeo (\textit{VRAM}) e tempo por época, pois ativações intermediárias, decodificador e ramo textual permanecem ativos durante o treino. Essa relação precisa ser medida diretamente em GPU no contexto multimodal.
+\end{enumerate}
+
+A partir desse problema, a pesquisa busca responder à seguinte pergunta científica: \textit{em que medida a substituição controlada dos adaptadores visuais do ALTA por LoRA altera o custo computacional de treinamento e preserva a qualidade da recuperação cruzada entre radiografias de tórax e laudos clínicos, sob a mesma política textual?}
+
+\subsection{Hipótese}
+A hipótese central deste trabalho é que a substituição dos adaptadores visuais do ALTA por LoRA (posto $r=8$) reduz significativamente o número de parâmetros ajustáveis no codificador visual em comparação ao ajuste visual convencional e aos adaptadores originais, mantendo qualidade de recuperação imagem--laudo competitiva em relação ao ALTA original. Em paralelo, a redução efetiva de VRAM e de tempo por época no modelo multimodal completo tende a ser menor do que a redução percentual de parâmetros devido aos componentes compartilhados, exigindo medição empírica direta.
+
+Essa expectativa apoia-se em dois fundamentos consolidados na literatura: a hipótese de dimensão intrínseca reduzida demonstrada por Hu et al.~\cite{hu2022lora}, segundo a qual adaptações de redes pré-treinadas ocorrem em subespaços de posto baixo, e as evidências empíricas de Dutt et al.~\cite{pmlr2024peftmedical} e Lian et al.~\cite{lian2024peft}, que mostraram desempenho competitivo de LoRA em modelos visuais radiológicos pré-treinados por MRM.
+
+\subsection{Contribuições Esperadas}
+Com o desenvolvimento desta pesquisa, três contribuições principais são esperadas:
+\begin{enumerate}
+    \item \textbf{Comparação experimental controlada no ALTA:} avaliação direta entre ajuste visual convencional, adaptadores originais do ALTA e LoRA visual sob os mesmos pesos iniciais, dados e política textual;
+    \item \textbf{Caracterização conjunta de qualidade e custo real:} levantamento empírico de recuperação cruzada ($\text{Recall}@K$ e \textit{Median Rank}) associado a medições reais de parâmetros treináveis, pico de VRAM e tempo por época;
+    \item \textbf{Protocolo reprodutível sem vazamento de dados:} estruturação de um fluxo experimental auditável com separação estrita por paciente e documentação das configurações adotadas.
+\end{enumerate}
+
+\section{Objetivos}
+\label{sec:objetivos}
+
+\subsection{Objetivo Geral}
+O objetivo geral desta pesquisa é comparar experimentalmente o desempenho de recuperação multimodal e o custo computacional de treinamento entre ajuste visual convencional, adaptadores originais do ALTA e LoRA visual no alinhamento de radiografias de tórax e relatórios clínicos.
+
+\subsection{Objetivos Específicos}
+Para atingir o objetivo geral, cinco objetivos específicos foram estabelecidos:
+\begin{enumerate}
+    \item Analisar a arquitetura ALTA~\cite{lian2025alta}, identificando seus componentes congelados e treináveis e suas funções de perda;
+    \item Implementar módulos LoRA seletivos nas projeções de atenção do codificador visual, mantendo intacta a política textual original do ALTA;
+    \item Estruturar um protocolo experimental controlado com separação estrita por paciente, mesmas sementes aleatórias e seleção de hiperparâmetros na validação;
+    \item Executar os experimentos comparativos medindo parâmetros treináveis, pico de VRAM em GPU e tempo por época;
+    \item Avaliar a qualidade de recuperação nas duas direções ($I \to T$ e $T \to I$) por meio de $\text{Recall}@1$, $\text{Recall}@5$, $\text{Recall}@10$ e \textit{Median Rank}, discutindo ganhos, limitações e viabilidade prática.
+\end{enumerate}
+
+\subsection{Método Inicial: Referência e Modificação Investigada}
+O modelo \textbf{ALTA}~\cite{lian2025alta} foi adotado como referência principal, sendo composto por um codificador visual \textit{Vision Transformer} (ViT-B) pré-treinado por MRM~\cite{zhou2023mrm} e pelo codificador textual especializado \textbf{CXR-BERT}~\cite{boecking2022cxrbert}, integrados por módulos adaptadores. A modificação investigada consiste na substituição controlada dos adaptadores do codificador visual por matrizes de baixo posto \textbf{LoRA}~\cite{hu2022lora} nas camadas de atenção (\texttt{qkv} e \texttt{proj}), mantendo o ramo textual e as funções de perda do ALTA inalterados para isolar o efeito da adaptação visual.
