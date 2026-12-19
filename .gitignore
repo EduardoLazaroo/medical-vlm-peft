@@ -13,3 +13,6 @@ alta_repo/BiomedVLP-CXR-BERT-specialized/
 alta_repo/ALTA_results/
 /data/
 /outputs/
+
+# Sistema
+.DS_Store
