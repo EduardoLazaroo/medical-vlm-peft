@@ -3,6 +3,47 @@
 Pesquisa proposta para comparar fine-tuning visual, adapters e LoRA no alinhamento
 entre radiografias de tórax e laudos, tomando o ALTA como referência.
 
+![Python](https://img.shields.io/badge/Python-3.10-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.2-EE4C2C?logo=pytorch&logoColor=white)
+![PEFT](https://img.shields.io/badge/PEFT-Adapters%20%7C%20LoRA-0D7C7B)
+![Testes](https://img.shields.io/badge/testes-43%20unittest-success)
+![LaTeX](https://img.shields.io/badge/proposta-LaTeX-008080?logo=latex&logoColor=white)
+
+> Contexto: proposta de pesquisa do mestrado em Visão Computacional (UNESP), iniciada em novembro de 2026. Proposta inicial entregue ao orientador em dezembro de 2026; versão final prevista para janeiro de 2027.
+
+## Sobre
+
+Modelos de visão e linguagem (VLMs) alinham imagens e textos em um espaço comum, o que permite, por exemplo, recuperar laudos a partir de uma radiografia. Adaptar esses modelos ao domínio médico com *fine-tuning* completo é caro em memória e GPU. Métodos de ajuste eficiente de parâmetros (PEFT), como adapters e LoRA, treinam só uma pequena fração dos pesos.
+
+O trabalho toma como referência o ALTA (Lian et al., IEEE TMI 2025), que usa adapters nos encoders visual e textual (CXR-BERT), e propõe uma comparação controlada: o que acontece com a qualidade da recuperação imagem-laudo e com o custo de treino quando os adapters visuais são trocados por LoRA ou por ajuste completo, mantendo o restante igual (E0 a E3).
+
+Este repositório reúne a revisão bibliográfica, a definição do problema e das hipóteses, o protocolo experimental, a proposta em LaTeX e a infraestrutura de código já implementada e testada com dados sintéticos. Ainda não há resultados com dados e pesos reais; isso está explícito em cada documento.
+
+## Demonstração
+
+Slides da proposta ([apresentacao/slides.html](apresentacao/slides.html), também em [PDF](apresentacao_proposta.pdf)):
+
+![Capa da proposta](docs/screenshots/01-capa-proposta.png)
+
+| Adapters (E2) × LoRA (E3) | Perfil estático de parâmetros |
+|---|---|
+| ![Adapters vs LoRA](docs/screenshots/02-adapters-vs-lora.png) | ![Perfil de parâmetros](docs/screenshots/03-perfil-parametros.png) |
+
+## Proposta e artigo
+
+A proposta de pesquisa está escrita em LaTeX em [`proposta_overleaf/`](proposta_overleaf/main.tex) (introdução, motivação, objetivos, fundamentação teórica, levantamento bibliográfico, considerações e proposta metodológica, com tabelas de comparação de artigos, matriz de alinhamento, plano de experimentos e cronograma). `proposta_overleaf.zip` é o pacote pronto para importar no Overleaf, gerado por `tools/package_overleaf.py`. A primeira versão está preservada em `proposta_overleaf_v1/`.
+
+## Tecnologias
+
+| Camada | Tecnologia |
+|---|---|
+| Linguagem | Python 3.10 |
+| Deep learning | PyTorch 2.2, torchvision, timm 0.6.12 |
+| Encoder textual | Transformers 4.32 (CXR-BERT) |
+| PEFT | Adapters do ALTA e LoRA próprio (`src/peft_modules.py`) |
+| Testes | unittest, GitHub Actions |
+| Documentação | Markdown, LaTeX (Overleaf), HTML |
+
 ## Estado atual
 
 - **Implementado e verificado sinteticamente:** ALTA original e variantes
@@ -47,7 +88,8 @@ source .venv/bin/activate
 python -m pip install -r requirements-experiment.txt
 ```
 
-Essa configuração foi testada no macOS com Python 3.9.6 para testes sintéticos;
+Essa configuração foi testada no macOS com Python 3.9.6 e 3.10 (43 testes, em
+dezembro de 2026) e roda no CI com Python 3.10; vale apenas para testes sintéticos:
 ela não instala dados nem pesos e não comprova o treinamento real em CUDA.
 O ambiente externo usa `timm==0.6.12` e `transformers==4.32.1`, diferentes das
 versões conflitantes declaradas no projeto original. A execução distribuída
@@ -112,3 +154,11 @@ com o artigo após verificar também dados e pré-processamento equivalentes.
 
 - 07 de dezembro de 2026: proposta inicial ao orientador.
 - 15 de janeiro de 2027: proposta final.
+
+## Autor
+
+**Eduardo Lázaro**: [GitHub](https://github.com/EduardoLazaroo) · [LinkedIn](https://www.linkedin.com/in/eduardo-lazaro666/)
+
+## Licença
+
+O código próprio (`src/`, `tools/`) é distribuído sob a licença MIT; veja [LICENSE](LICENSE). O diretório `alta_repo/` contém o código original do ALTA, sob a licença CC BY-NC 4.0 dos autores ([alta_repo/LICENSE](alta_repo/LICENSE)).
