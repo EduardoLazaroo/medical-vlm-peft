@@ -157,7 +157,7 @@ com o artigo após verificar também dados e pré-processamento equivalentes.
 
 ## Autor
 
-**Eduardo Lázaro**: [GitHub](https://github.com/EduardoLazaroo) · [LinkedIn](https://www.linkedin.com/in/eduardo-lazaro666/)
+**Eduardo Lázaro**: [GitHub](https://github.com/EduardoLazaroo) · [LinkedIn](https://www.linkedin.com/in/eduardo-lazaroo/)
 
 ## Licença
 
